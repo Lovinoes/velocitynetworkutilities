@@ -24,7 +24,7 @@ tables:
 # Applied to every date shown. Java DateTimeFormatter pattern, German locale.
 date-format: "dd.MM.yyyy HH:mm 'Uhr'"
 
-# Reasons longer than this are cut. Keep it at or below the reason column's width.
+# Reasons longer than this are cut. At most 512, which is the width of the reason column.
 max-reason-length: 255
 
 # How many entries /history shows, newest first.

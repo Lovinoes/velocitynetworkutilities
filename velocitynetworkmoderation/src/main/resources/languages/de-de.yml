@@ -176,6 +176,8 @@ errors:
   lookup-failed: '<dark_red>* Die Abfrage für "<target>" ist fehlgeschlagen. Siehe Konsole.</dark_red>'
   save-failed: "<dark_red>* Die Strafe konnte nicht gespeichert werden. Siehe Konsole.</dark_red>"
   exempt: '<dark_red>* "<target>" kann nicht bestraft werden.</dark_red>'
+  # /kick für jemanden, der nicht verbunden ist.
+  not-online: '<dark_red>* "<target>" ist nicht online.</dark_red>'
   no-address: '<dark_red>* Für "<target>" ist keine Adresse bekannt. Der Spieler muss sich einmal verbunden haben.</dark_red>'
   nothing-to-revoke: '<dark_red>* Für "<target>" gibt es keine aktive Strafe dieser Art.</dark_red>'
 

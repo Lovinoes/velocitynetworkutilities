@@ -1,5 +1,6 @@
 package de.lovinoes.velocitynetworkmoderation.punishment;
 
+import de.lovinoes.networkutilitiescommon.config.DatabaseType;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 
 import java.sql.Connection;
@@ -76,8 +77,28 @@ public final class PunishmentDao {
         }).join();
     }
 
+    /** MySQL's and MariaDB's error for creating an index under a name that is already taken. */
+    private static final int DUPLICATE_KEY_NAME = 1061;
+
+    /**
+     * SQLite and MariaDB understand CREATE INDEX IF NOT EXISTS; MySQL does not and rejects the
+     * statement outright, which stopped the plugin loading there. So on a server database the
+     * index is simply created, and being told it already exists is the answer wanted on every
+     * start after the first. MariaDB reports that the same way, so it does not matter which of
+     * the two is really behind either setting.
+     */
     private void createIndex(Statement statement, String name, String table, String columns) throws SQLException {
-        statement.executeUpdate("CREATE INDEX IF NOT EXISTS " + name + " ON " + table + " (" + columns + ")");
+        if (databaseManager.type() == DatabaseType.SQLITE) {
+            statement.executeUpdate("CREATE INDEX IF NOT EXISTS " + name + " ON " + table + " (" + columns + ")");
+            return;
+        }
+        try {
+            statement.executeUpdate("CREATE INDEX " + name + " ON " + table + " (" + columns + ")");
+        } catch (SQLException e) {
+            if (e.getErrorCode() != DUPLICATE_KEY_NAME) {
+                throw e;
+            }
+        }
     }
 
     /** @return the stored punishment, with the id the database assigned it. */

@@ -174,6 +174,8 @@ errors:
   lookup-failed: '<dark_red>* The lookup for "<target>" failed. See the console.</dark_red>'
   save-failed: "<dark_red>* The punishment could not be saved. See the console.</dark_red>"
   exempt: '<dark_red>* "<target>" cannot be punished.</dark_red>'
+  # /kick for someone who is not connected.
+  not-online: '<dark_red>* "<target>" is not online.</dark_red>'
   no-address: '<dark_red>* No IP is known for "<target>". They must have connected at least once.</dark_red>'
   nothing-to-revoke: '<dark_red>* There is no active punishment of that kind for "<target>".</dark_red>'
 

@@ -46,6 +46,11 @@ import java.util.Set;
  * formatting, quoting style and any comments they added themselves all survive. Only genuinely
  * new keys bring anything across from the default.
  *
+ * Some sections are lists of things the operator makes up, written as a mapping: chat channels,
+ * filter categories. Those are passed in as open sections, and inside one the operator decides
+ * what exists: an entry they added is kept, and one they deleted stays deleted. See
+ * {@link #migrate(Path, InputStream, Set)}.
+ *
  * The file is rewritten only when something actually changed. An unchanged config is never
  * touched, so a normal restart cannot reformat or reorder anything. When it is rewritten, the
  * previous file is kept alongside it as config.yml.bak first, so nothing is ever only in the
@@ -84,6 +89,20 @@ public final class ConfigMigrator {
      * config alone. Anything it cannot safely handle is reported as unchanged.
      */
     public static Result migrate(Path target, InputStream defaults) throws IOException {
+        return migrate(target, defaults, Set.of());
+    }
+
+    /**
+     * @param openSections dotted paths of sections whose entries belong to the operator, such as
+     *                     "channels". Everywhere else a key the defaults do not have is an
+     *                     option that no longer exists and is removed, and a key the file lacks
+     *                     is put back. Inside an open section, at any depth, neither happens to
+     *                     something the operator did: what they added stays, and what they
+     *                     deleted is only added again if it is new in this version, which is
+     *                     known from the defaults recorded last time. Values they never changed
+     *                     still follow the defaults.
+     */
+    public static Result migrate(Path target, InputStream defaults, Set<String> openSections) throws IOException {
         // Read the defaults once and keep the bytes: they are parsed now and, if this succeeds,
         // written back out as the baseline for next time.
         byte[] defaultBytes = defaults.readAllBytes();
@@ -132,7 +151,7 @@ public final class ConfigMigrator {
         List<String> updated = new ArrayList<>();
         merge(defaultMapping, userMapping,
                 baselineRoot instanceof MappingNode baselineMapping ? baselineMapping : null,
-                "", added, removed, updated);
+                "", openSections, false, added, removed, updated);
 
         if (added.isEmpty() && removed.isEmpty() && updated.isEmpty()) {
             // Still record the defaults, so the first run after this was added establishes the
@@ -157,8 +176,11 @@ public final class ConfigMigrator {
      * Rebuilds the user mapping's entries in the default's order: entries present in both keep
      * the user's own tuple, entries only in the default are taken across whole (which carries
      * their comments), and entries only in the user's file are dropped.
+     *
+     * @param open whether this mapping is, or lies inside, an open section
      */
     private static void merge(MappingNode defaults, MappingNode user, MappingNode baseline, String prefix,
+                               Set<String> openSections, boolean open,
                                List<String> added, List<String> removed, List<String> updated) {
         Map<String, NodeTuple> userByKey = new LinkedHashMap<>();
         for (NodeTuple tuple : user.getValue()) {
@@ -198,7 +220,12 @@ public final class ConfigMigrator {
             }
             NodeTuple defaultTuple = defaultByKey.get(key);
             if (defaultTuple == null) {
-                removed.add(path(prefix, key));
+                if (open) {
+                    // The operator's own entry, such as a channel they added.
+                    merged.add(userTuple);
+                } else {
+                    removed.add(path(prefix, key));
+                }
                 continue;
             }
 
@@ -213,7 +240,13 @@ public final class ConfigMigrator {
                                     ? child
                                     : null;
                     merge(defaultChild, userChild, baselineChild, path(prefix, key),
+                            openSections, open || openSections.contains(path(prefix, key)),
                             added, removed, updated);
+                } else if (open) {
+                    // Inside an open section the operator's entry is theirs, whatever its shape.
+                    // Whoever reads it has to cope with it, as with anything else they wrote.
+                    merged.add(userTuple);
+                    continue;
                 } else {
                     // The option used to be a list or a single value and is now a section. The
                     // old value cannot be read as the new shape, so the only thing that can be
@@ -240,10 +273,17 @@ public final class ConfigMigrator {
 
         // Then whatever this version added, in the order the defaults list it.
         for (Map.Entry<String, NodeTuple> entry : defaultByKey.entrySet()) {
-            if (!userByKey.containsKey(entry.getKey())) {
-                merged.add(entry.getValue());
-                added.add(path(prefix, entry.getKey()));
+            if (userByKey.containsKey(entry.getKey())) {
+                continue;
             }
+            // In an open section, an entry the last version already shipped and that is missing
+            // now was deleted on purpose. Without a record of the last version there is no
+            // telling, and it is added like anywhere else.
+            if (open && baseline != null && baselineByKey.containsKey(entry.getKey())) {
+                continue;
+            }
+            merged.add(entry.getValue());
+            added.add(path(prefix, entry.getKey()));
         }
 
         user.setValue(merged);
@@ -325,6 +365,11 @@ public final class ConfigMigrator {
                     "Could not record the shipped defaults next to " + baseline.getFileName()
                             + "; changed defaults will not reach this config automatically.", e);
         }
+    }
+
+    /** Records the defaults a file was just created from, as the baseline for its first migration. */
+    static void recordBaseline(Path target, byte[] defaultBytes) {
+        writeBaseline(target.resolveSibling(target.getFileName() + BASELINE_SUFFIX), defaultBytes);
     }
 
     private static String keyOf(NodeTuple tuple) {

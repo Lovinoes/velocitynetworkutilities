@@ -28,7 +28,8 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
     private final JedisPool jedisPool;
     private final String channelPrefix;
     private final ExecutorService subscriberExecutor;
-    private JedisPubSub pubSub;
+    private volatile JedisPubSub pubSub;
+    private volatile boolean stopped;
 
     public RedisMessagingProvider(YamlConfig config, String configRoot) {
         String host = config.getString(configRoot + ".host", "127.0.0.1");
@@ -54,9 +55,16 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
     @Override
     public void start() {
         pubSub = new JedisPubSub() {
+            // onPMessage, not onMessage: the subscription below is by pattern, and Redis delivers
+            // those as "pmessage", which Jedis hands to this method only. Overriding onMessage
+            // instead compiles and subscribes fine, and then never receives anything.
             @Override
-            public void onMessage(String channel, String message) {
-                String topic = channel.substring(channelPrefix.length() + 1);
+            public void onPMessage(String pattern, String channel, String message) {
+                String prefix = channelPrefix + ".";
+                if (!channel.startsWith(prefix)) {
+                    return;
+                }
+                String topic = channel.substring(prefix.length());
                 byte[] payload = message.getBytes(StandardCharsets.UTF_8);
                 MessageListener.deliver(listeners.getOrDefault(topic, List.of()), topic, payload);
             }
@@ -70,17 +78,17 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
      * cross-proxy sync silently and permanently until the proxy restarts.
      */
     private void subscribeLoop() {
-        while (!subscriberExecutor.isShutdown()) {
+        while (!stopped) {
             try (var jedis = jedisPool.getResource()) {
                 jedis.psubscribe(pubSub, channelPrefix + ".*");
             } catch (JedisConnectionException e) {
-                if (subscriberExecutor.isShutdown()) {
+                if (stopped) {
                     return;
                 }
                 LOGGER.log(Level.WARNING, "Lost connection to Redis, reconnecting in " + RECONNECT_DELAY_MS + "ms", e);
                 sleepBeforeReconnect();
             } catch (RuntimeException e) {
-                if (subscriberExecutor.isShutdown()) {
+                if (stopped) {
                     return;
                 }
                 LOGGER.log(Level.ERROR, "Redis subscriber failed unexpectedly, reconnecting in " + RECONNECT_DELAY_MS + "ms", e);
@@ -97,13 +105,30 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
         }
     }
 
+    /**
+     * Never throws. This runs while the proxy shuts down, and whatever comes after it there, such
+     * as closing the database, still has to happen.
+     */
     @Override
     public void stop() {
-        if (pubSub != null) {
-            pubSub.punsubscribe();
+        // Before unsubscribing, so the loop sees it when psubscribe returns and does not
+        // subscribe all over again.
+        stopped = true;
+        JedisPubSub subscription = pubSub;
+        if (subscription != null) {
+            try {
+                subscription.punsubscribe();
+            } catch (RuntimeException e) {
+                // Not subscribed at this moment: Redis is down, or the loop is between two
+                // attempts. There is nothing to unsubscribe from, which is what was wanted.
+            }
         }
         subscriberExecutor.shutdownNow();
-        jedisPool.close();
+        try {
+            jedisPool.close();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "Could not close the Redis connections cleanly.", e);
+        }
         listeners.clear();
     }
 

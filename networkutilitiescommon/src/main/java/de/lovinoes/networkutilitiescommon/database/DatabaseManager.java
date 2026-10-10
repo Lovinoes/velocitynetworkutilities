@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -47,7 +48,10 @@ public final class DatabaseManager implements AutoCloseable {
         hikariConfig.setMaximumPoolSize(maximumPoolSize);
         hikariConfig.setMinimumIdle(Math.min(maximumPoolSize,
                 Math.max(0, config.getInt(configRoot + ".pool.minimum-idle", 2))));
-        hikariConfig.setConnectionTimeout(config.getLong(configRoot + ".pool.connection-timeout-ms", 8000));
+        // Hikari reads 0 as "wait for ever" and throws on anything else under 250, with the same
+        // result as a pool of zero.
+        long connectionTimeout = config.getLong(configRoot + ".pool.connection-timeout-ms", 8000);
+        hikariConfig.setConnectionTimeout(connectionTimeout == 0 ? 0 : Math.max(250, connectionTimeout));
         hikariConfig.setIdleTimeout(config.getLong(configRoot + ".pool.idle-timeout-ms", 600000));
         hikariConfig.setMaxLifetime(config.getLong(configRoot + ".pool.max-lifetime-ms", 1800000));
 
@@ -90,15 +94,24 @@ public final class DatabaseManager implements AutoCloseable {
      * chain on it, or call join()/get(), still see the original exception). This only adds a
      * guaranteed log line, so a caller that never attaches a continuation (a fire-and-forget
      * write) doesn't fail completely silently.
+     *
+     * Work handed in after {@link #close()} fails the same way, through the future. It is never
+     * thrown at the caller, which is usually an event handler with no reason to expect it.
      */
     public <T> CompletableFuture<T> execute(Function<Connection, T> task) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (Connection connection = connection()) {
-                return task.apply(connection);
-            } catch (SQLException e) {
-                throw new RuntimeException(e);
-            }
-        }, executor).whenComplete((result, throwable) -> {
+        CompletableFuture<T> work;
+        try {
+            work = CompletableFuture.supplyAsync(() -> {
+                try (Connection connection = connection()) {
+                    return task.apply(connection);
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+            }, executor);
+        } catch (RejectedExecutionException e) {
+            work = CompletableFuture.failedFuture(e);
+        }
+        return work.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 LOGGER.log(Level.ERROR, "Database operation failed", throwable);
             }

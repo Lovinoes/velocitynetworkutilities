@@ -140,6 +140,13 @@ public final class PunishCommand implements SimpleCommand {
                     Placeholder.unparsed("target", record.username())));
             return;
         }
+        // A kick is the disconnect and nothing else. Recording and announcing one for somebody
+        // who is not connected would report something that never happened.
+        if (type == PunishmentType.KICK && proxyServer.getPlayer(record.uuid()).isEmpty()) {
+            invocation.source().sendMessage(messages.line("errors.not-online",
+                    Placeholder.unparsed("target", record.username())));
+            return;
+        }
 
         addressOf(record.uuid()).thenAccept(address -> {
             if (type == PunishmentType.IP_BAN && address == null) {
@@ -240,7 +247,7 @@ public final class PunishCommand implements SimpleCommand {
                 ? ""
                 : String.join(" ", List.of(args).subList(from, args.length)).trim();
         if (reason.isEmpty()) {
-            return messages.plain("words.default-reason", "No reason given");
+            reason = messages.plain("words.default-reason", "No reason given");
         }
         // Bounded so a pasted wall of text cannot overflow the column and fail the insert.
         return reason.length() > maxReasonLength ? reason.substring(0, maxReasonLength) : reason;

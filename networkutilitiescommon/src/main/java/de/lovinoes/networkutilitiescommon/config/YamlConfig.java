@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class YamlConfig {
 
@@ -34,6 +35,17 @@ public final class YamlConfig {
      */
     public static YamlConfig load(Path dataDirectory, String fileName, String resourcePath,
                                    ClassLoader resourceLoader) {
+        return load(dataDirectory, fileName, resourcePath, resourceLoader, Set.of());
+    }
+
+    /**
+     * @param openSections dotted paths of sections whose entries the operator makes up, such as
+     *                     "channels". What they add there is kept and what they delete stays
+     *                     deleted, where anywhere else the file is brought back in line with the
+     *                     shipped one. See {@link ConfigMigrator#migrate(Path, InputStream, Set)}.
+     */
+    public static YamlConfig load(Path dataDirectory, String fileName, String resourcePath,
+                                   ClassLoader resourceLoader, Set<String> openSections) {
         try {
             Files.createDirectories(dataDirectory);
             Path target = dataDirectory.resolve(fileName);
@@ -47,7 +59,12 @@ public final class YamlConfig {
                     if (in == null) {
                         throw new IllegalStateException("Missing bundled resource: " + resourcePath);
                     }
-                    Files.copy(in, target);
+                    byte[] shipped = in.readAllBytes();
+                    Files.write(target, shipped);
+                    // Recorded now, not at the next start: the first thing an operator does
+                    // with a fresh file is edit it, and telling what they changed from what
+                    // was shipped needs the shipped version from the very beginning.
+                    ConfigMigrator.recordBaseline(target, shipped);
                 }
                 created = true;
             }
@@ -55,13 +72,23 @@ public final class YamlConfig {
             // A file just written from the jar is already current, so only an existing one is
             // worth reconciling against the shipped defaults.
             if (!created) {
-                migrate(target, resourcePath, resourceLoader);
+                migrate(target, resourcePath, resourceLoader, openSections);
             }
 
             try (InputStream in = Files.newInputStream(target)) {
-                Yaml yaml = new Yaml();
-                Map<String, Object> loaded = yaml.load(in);
-                return new YamlConfig(loaded != null ? loaded : new LinkedHashMap<>());
+                Object loaded = new Yaml().load(in);
+                if (loaded == null) {
+                    return new YamlConfig(new LinkedHashMap<>());
+                }
+                if (!(loaded instanceof Map<?, ?>)) {
+                    // A list or a bare value at the top. Said plainly, rather than as the
+                    // ClassCastException it would otherwise end in.
+                    throw new IllegalStateException(fileName + " has to be made of 'option: value' lines, but its "
+                            + "top level is something else. Fix it, or delete it to get a fresh copy.");
+                }
+                @SuppressWarnings("unchecked")
+                Map<String, Object> options = (Map<String, Object>) loaded;
+                return new YamlConfig(options);
             }
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load config " + fileName, e);
@@ -75,12 +102,13 @@ public final class YamlConfig {
      * Failing to migrate is never a reason to fail to start: the existing file is still
      * perfectly loadable, so a problem here is logged and the original is used as-is.
      */
-    private static void migrate(Path target, String fileName, ClassLoader resourceLoader) {
+    private static void migrate(Path target, String fileName, ClassLoader resourceLoader,
+                                Set<String> openSections) {
         try (InputStream defaults = resourceLoader.getResourceAsStream(fileName)) {
             if (defaults == null) {
                 return;
             }
-            ConfigMigrator.Result result = ConfigMigrator.migrate(target, defaults);
+            ConfigMigrator.Result result = ConfigMigrator.migrate(target, defaults, openSections);
             if (!result.changed()) {
                 return;
             }

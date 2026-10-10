@@ -26,12 +26,12 @@ public final class ReplyCommand implements SimpleCommand {
             invocation.source().sendMessage(ChatColorParser.parse(messages.getString("commands.players-only", "")));
             return;
         }
-        String[] args = invocation.arguments();
-        if (args.length < 1) {
+        // Blank as well as absent: "/r " with nothing but spaces after it arrives as empty words.
+        String message = String.join(" ", Arrays.asList(invocation.arguments()));
+        if (message.isBlank()) {
             sender.sendMessage(ChatColorParser.parse(messages.getString("commands.reply-usage", "")));
             return;
         }
-        String message = String.join(" ", Arrays.asList(args));
         privateMessageManager.reply(sender, message);
     }
 

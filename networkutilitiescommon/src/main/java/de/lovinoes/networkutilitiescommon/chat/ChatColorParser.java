@@ -6,6 +6,8 @@ import net.kyori.adventure.text.minimessage.ParsingException;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.minimessage.tag.standard.StandardTags;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -84,6 +86,41 @@ public final class ChatColorParser {
         } catch (ParsingException e) {
             return Component.text(rawMessage);
         }
+    }
+
+    /**
+     * Deeper than any text written by hand nests its tags, and shallow enough that walking it
+     * cannot run out of stack.
+     */
+    private static final int MAX_DEPTH = 64;
+
+    /**
+     * For text that is set up rather than typed, but not necessarily by the operator, such as a
+     * rank prefix. It looks exactly as {@link #parse} would make it, hover text included, but
+     * nothing in it does anything when clicked: every click and insertion is taken off.
+     *
+     * Taken off the finished text rather than left out of the parser, which is what
+     * {@link #parseUntrusted} does. There a tag that is not allowed shows as the text that was
+     * typed, and a prefix that printed its own click tag into every chat line would be a poor
+     * way of ignoring it.
+     */
+    public static Component parseDisplayOnly(String rawMessage) {
+        return withoutActions(parse(rawMessage), 0);
+    }
+
+    private static Component withoutActions(Component component, int depth) {
+        Component result = component.clickEvent(null).insertion(null);
+        if (result.children().isEmpty()) {
+            return result;
+        }
+        if (depth >= MAX_DEPTH) {
+            return result.children(List.of());
+        }
+        List<Component> children = new ArrayList<>(result.children().size());
+        for (Component child : result.children()) {
+            children.add(withoutActions(child, depth + 1));
+        }
+        return result.children(children);
     }
 
     /**

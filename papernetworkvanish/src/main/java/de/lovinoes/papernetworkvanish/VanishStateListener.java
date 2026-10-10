@@ -73,15 +73,22 @@ public final class VanishStateListener implements Listener, PluginMessageListene
         // whenever anyone switches server, and re-hiding everyone and firing the event again
         // each time would tell other plugins that vanish changed when nothing did. A player
         // joining is handled by onPlayerJoin, so nobody is missed.
-        Set<UUID> noLongerVanished = new HashSet<>(vanishedPlayers.keySet());
-        noLongerVanished.removeAll(snapshot.keySet());
-        Set<UUID> newlyVanished = new HashSet<>(snapshot.keySet());
-        newlyVanished.removeAll(vanishedPlayers.keySet());
+        Set<UUID> noLongerVanished;
+        Set<UUID> newlyVanished;
+        // One snapshot at a time. Two can arrive at once, each through a different player's
+        // connection and so on a different thread, and interleaved they would leave a list
+        // that matches neither of them.
+        synchronized (vanishedPlayers) {
+            noLongerVanished = new HashSet<>(vanishedPlayers.keySet());
+            noLongerVanished.removeAll(snapshot.keySet());
+            newlyVanished = new HashSet<>(snapshot.keySet());
+            newlyVanished.removeAll(vanishedPlayers.keySet());
 
-        // Updated in place rather than cleared and refilled, so a completion filtered at this
-        // very moment never sees an empty list and lets a vanished name through.
-        vanishedPlayers.putAll(snapshot);
-        vanishedPlayers.keySet().retainAll(snapshot.keySet());
+            // Updated in place rather than cleared and refilled, so a completion filtered at
+            // this very moment never sees an empty list and lets a vanished name through.
+            vanishedPlayers.putAll(snapshot);
+            vanishedPlayers.keySet().retainAll(snapshot.keySet());
+        }
 
         // Bukkit's visibility API is main-thread only; a plugin message arrives on a netty
         // thread, so hop back onto the main thread before touching any of it.

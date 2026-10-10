@@ -25,6 +25,7 @@ import java.util.function.Function;
 
 public final class VanishManager {
 
+    private static final System.Logger LOGGER = System.getLogger(VanishManager.class.getName());
     private static final String VANISH_UPDATE_TOPIC = "vanish:update";
     private static final long TAB_LIST_RESYNC_DELAY_MS = 350;
 
@@ -63,11 +64,19 @@ public final class VanishManager {
         this.unvanishSound = unvanishSound;
     }
 
+    /**
+     * Waits for the answer. This runs while the proxy starts, before it accepts anyone, and a
+     * player who connects before their vanish is known would be plainly visible until it is.
+     */
     public void loadPersistedState() {
-        vanishDao.loadVanishedPlayers().thenAccept(uuids -> {
+        try {
+            Set<UUID> uuids = vanishDao.loadVanishedPlayers().join();
             vanishedPlayers.addAll(uuids);
             uuids.forEach(uuid -> VelocityNetworkAPI.get().setVanished(uuid, true));
-        });
+        } catch (RuntimeException e) {
+            LOGGER.log(System.Logger.Level.ERROR, "Could not load who is vanished. Players who were vanished "
+                    + "before this start are visible until they vanish again.", e);
+        }
     }
 
     public boolean isVanished(UUID uuid) {
@@ -92,7 +101,9 @@ public final class VanishManager {
             lastKnownNames.remove(uuid);
         }
         VelocityNetworkAPI.get().setVanished(uuid, vanished);
-        vanishDao.setVanished(uuid, vanished);
+        // The state as it is when the write runs, not as it is now, so that two toggles in
+        // quick succession cannot be stored in the wrong order.
+        vanishDao.setVanished(uuid, () -> isVanished(uuid));
         syncTabListForAllViewers(player, vanished);
         pushVanishUpdate(uuid, vanished, player.getUsername());
         broadcastChannel.broadcastSnapshot(vanishedSnapshot());

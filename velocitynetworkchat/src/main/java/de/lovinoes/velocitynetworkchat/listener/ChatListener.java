@@ -61,11 +61,19 @@ public final class ChatListener {
     private final String noChannelPermissionFormat;
     private final PlayerActions playerActions;
     private final AntiSpam antiSpam;
+    private final boolean rankClickActions;
 
+    /**
+     * @param rankClickActions whether a click action in a rank prefix or suffix is kept. Off
+     *                         unless the operator says so: on a server where players can choose
+     *                         their own prefix, a click in one runs a command as whoever clicks.
+     */
     public ChatListener(ProxyServer proxyServer, ChannelManager channelManager, VaultDataCache vaultDataCache,
                          BackendBridge bridge, MentionService mentionService, ShowcaseService showcaseService,
                          PlaceholderResolver placeholderResolver, SenderQueue senderQueue, String colorPermission,
-                         String noChannelPermissionFormat, PlayerActions playerActions, AntiSpam antiSpam) {
+                         String noChannelPermissionFormat, PlayerActions playerActions, AntiSpam antiSpam,
+                         boolean rankClickActions) {
+        this.rankClickActions = rankClickActions;
         this.proxyServer = proxyServer;
         this.channelManager = channelManager;
         this.vaultDataCache = vaultDataCache;
@@ -233,10 +241,15 @@ public final class ChatListener {
                 Placeholder.unparsed("channel", channel.displayName()),
                 Placeholder.unparsed("channel_key", channel.key()),
                 // Components, not text: prefixes come from the permission plugin with their own colours.
-                Placeholder.component("vault_prefix", ChatColorParser.parse(vaultDataCache.getPrefix(sender.getUniqueId()))),
-                Placeholder.component("vault_suffix", ChatColorParser.parse(vaultDataCache.getSuffix(sender.getUniqueId()))),
+                Placeholder.component("vault_prefix", rank(vaultDataCache.getPrefix(sender.getUniqueId()))),
+                Placeholder.component("vault_suffix", rank(vaultDataCache.getSuffix(sender.getUniqueId()))),
                 Placeholder.unparsed("vault_group", vaultDataCache.getGroup(sender.getUniqueId()))
         };
+    }
+
+    /** A rank prefix or suffix: its colours, fonts and hover text always, a click only if allowed. */
+    private Component rank(String raw) {
+        return rankClickActions ? ChatColorParser.parse(raw) : ChatColorParser.parseDisplayOnly(raw);
     }
 
     /**

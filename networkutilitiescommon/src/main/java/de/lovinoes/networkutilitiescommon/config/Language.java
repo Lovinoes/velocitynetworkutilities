@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -46,10 +47,20 @@ public final class Language {
      *         operator themselves
      */
     public static YamlConfig load(Path dataDirectory, YamlConfig config, ClassLoader resourceLoader) {
+        return load(dataDirectory, config, resourceLoader, Set.of());
+    }
+
+    /**
+     * @param openSections sections of the language files whose entries the operator makes up,
+     *                     such as the wording of their own chat channels. See
+     *                     {@link YamlConfig#load(Path, String, String, ClassLoader, Set)}.
+     */
+    public static YamlConfig load(Path dataDirectory, YamlConfig config, ClassLoader resourceLoader,
+                                  Set<String> openSections) {
         // Everything the plugin ships, so the operator can read and edit any of them.
         for (String bundled : bundledLanguages(resourceLoader)) {
             try {
-                YamlConfig.load(dataDirectory, path(bundled), path(bundled), resourceLoader);
+                YamlConfig.load(dataDirectory, path(bundled), path(bundled), resourceLoader, openSections);
             } catch (RuntimeException e) {
                 LOGGER.log(System.Logger.Level.WARNING,
                         "Could not write the bundled language " + bundled + ".", e);
@@ -72,7 +83,7 @@ public final class Language {
             code = FALLBACK;
         }
 
-        return YamlConfig.load(dataDirectory, path(code), path(code), resourceLoader);
+        return YamlConfig.load(dataDirectory, path(code), path(code), resourceLoader, openSections);
     }
 
     /**

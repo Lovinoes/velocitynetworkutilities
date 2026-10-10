@@ -197,12 +197,27 @@ public final class PunishmentManager {
         return Optional.of(mute);
     }
 
-    /** Disconnects a player who has just been banned, with the same screen a login would show. */
+    /**
+     * Disconnects a player who has just been banned, with the same screen a login would show.
+     *
+     * An IP ban is on the address, so it also removes everyone else connected from it. They would
+     * be turned away at their next login anyway; without this they simply played on until then.
+     * Someone with the exempt permission is left alone, as everywhere else.
+     */
     public void enforceBan(Punishment ban, Component screen) {
-        if (ban.victimUuid() == null) {
+        if (ban.victimUuid() != null) {
+            proxyServer.getPlayer(ban.victimUuid()).ifPresent(player -> player.disconnect(screen));
+        }
+        if (ban.type() != PunishmentType.IP_BAN || ban.victimAddress() == null) {
             return;
         }
-        proxyServer.getPlayer(ban.victimUuid()).ifPresent(player -> player.disconnect(screen));
+        for (Player player : proxyServer.getAllPlayers()) {
+            if (!player.getUniqueId().equals(ban.victimUuid())
+                    && ban.victimAddress().equals(Addresses.of(player))
+                    && !player.hasPermission(exemptPermission)) {
+                player.disconnect(screen);
+            }
+        }
     }
 
     /**

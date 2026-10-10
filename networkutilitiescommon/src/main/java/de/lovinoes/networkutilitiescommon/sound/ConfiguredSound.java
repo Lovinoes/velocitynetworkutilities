@@ -50,7 +50,9 @@ public final class ConfiguredSound {
         }
         try {
             return Sound.sound(Key.key(key), parseSource(source), volume, pitch);
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
+            // Not only IllegalArgumentException: a key Adventure rejects, such as one with a
+            // capital letter or a space, is an InvalidKeyException, which is not one.
             LOGGER.log(Level.WARNING, "Invalid sound at '" + path + "' (key '" + key + "', source '" + source
                     + "'); no sound will play for it: " + e.getMessage());
             return null;

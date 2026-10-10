@@ -36,7 +36,9 @@ public final class MentionSettings {
         if (!nowEnabled) {
             soundDisabled.add(playerId);
         }
-        dao.setMentionSoundDisabled(playerId, !nowEnabled);
+        // The setting as it is when the write runs, so two quick toggles cannot be stored in the
+        // wrong order.
+        dao.setMentionSoundDisabled(playerId, () -> !isSoundEnabled(playerId));
         return nowEnabled;
     }
 }

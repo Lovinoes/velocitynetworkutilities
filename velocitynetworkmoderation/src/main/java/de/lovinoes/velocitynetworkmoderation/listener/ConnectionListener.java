@@ -5,10 +5,12 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.velocitynetworkmoderation.Messages;
 import de.lovinoes.velocitynetworkmoderation.punishment.Punishment;
 import de.lovinoes.velocitynetworkmoderation.punishment.Addresses;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentManager;
+import de.lovinoes.velocitynetworkutilities.util.Sessions;
 
 import java.util.Optional;
 
@@ -23,11 +25,14 @@ import java.util.Optional;
  */
 public final class ConnectionListener {
 
+    private final ProxyServer proxyServer;
     private final PunishmentManager punishments;
     private final Messages messages;
     private final System.Logger logger;
 
-    public ConnectionListener(PunishmentManager punishments, Messages messages, System.Logger logger) {
+    public ConnectionListener(ProxyServer proxyServer, PunishmentManager punishments, Messages messages,
+                              System.Logger logger) {
+        this.proxyServer = proxyServer;
         this.punishments = punishments;
         this.messages = messages;
         this.logger = logger;
@@ -71,8 +76,15 @@ public final class ConnectionListener {
                 messages.screen(screenPath, messages.placeholders(punishment, now))));
     }
 
+    /**
+     * Only once the player is really gone. The proxy turns away a second login of someone who is
+     * still online and fires this for it too, with the same UUID. Forgetting the mute then would
+     * let a muted player talk again just by trying to join a second time.
+     */
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
-        punishments.forget(event.getPlayer().getUniqueId());
+        if (Sessions.ended(proxyServer, event)) {
+            punishments.forget(event.getPlayer().getUniqueId());
+        }
     }
 }

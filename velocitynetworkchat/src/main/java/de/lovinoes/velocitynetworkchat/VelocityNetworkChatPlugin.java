@@ -34,6 +34,7 @@ import org.slf4j.Logger;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 @Plugin(
         id = "velocitynetworkchat",
@@ -63,9 +64,13 @@ public final class VelocityNetworkChatPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
-        YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", getClass().getClassLoader());
+        // Channels and action buttons are the operator's to add and remove, in config.yml and in
+        // the language files alike, so an update must leave the ones it does not know alone.
+        Set<String> ownEntries = Set.of("channels", "player-actions.actions");
+        YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", "config.yml",
+                getClass().getClassLoader(), ownEntries);
         // Wording comes from the language file chosen in config.yml; config.yml holds layout.
-        YamlConfig messages = Language.load(dataDirectory, config, getClass().getClassLoader());
+        YamlConfig messages = Language.load(dataDirectory, config, getClass().getClassLoader(), ownEntries);
 
         ChannelManager channelManager = new ChannelManager(config, messages);
         String vaultFallback = config.getString("vault.prefix-placeholder-fallback", "");
@@ -130,7 +135,8 @@ public final class VelocityNetworkChatPlugin {
         proxyServer.getEventManager().register(this, new ChatListener(proxyServer, channelManager, vaultDataCache,
                 bridge, mentionService, showcaseService, placeholderResolver, senderQueue, colorPermission,
                 messages.getString("no-channel-permission", ""),
-                playerActions, antiSpam));
+                playerActions, antiSpam,
+                config.getBoolean("vault.allow-click-actions", false)));
 
         CommandManager commandManager = proxyServer.getCommandManager();
 
@@ -186,7 +192,7 @@ public final class VelocityNetworkChatPlugin {
         CommandMeta replyMeta = commandManager.metaBuilder("r").aliases("reply").plugin(this).build();
         commandManager.register(replyMeta, new ReplyCommand(privateMessageManager, messagePermission, messages));
 
-        proxyServer.getEventManager().register(this, new SessionCleanupListener(channelManager, privateMessageManager,
+        proxyServer.getEventManager().register(this, new SessionCleanupListener(proxyServer, channelManager, privateMessageManager,
                 showcaseService, senderQueue, antiSpam, vaultDataCache));
 
         logger.info("VelocityNetworkChat initialized with {} channels.", channelManager.channels().size());

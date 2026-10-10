@@ -86,7 +86,8 @@ player-actions:
   #
   # Buttons appear in the order written here. Each has a name of your choosing, which is only
   # used to tell them apart: it is what lets a plugin update add a new button to a config you
-  # have already edited, instead of leaving you to copy it in by hand.
+  # have already edited, instead of leaving you to copy it in by hand. Add buttons of your own
+  # or delete these: an update leaves both as you made them.
   #
   # The moderation buttons only do anything with VelocityNetworkModeration installed, and use
   # suggest rather than run on purpose: nobody should be one misclick away from a permanent ban
@@ -193,6 +194,10 @@ channels:
   # read-permission  who may SEE what is written. Leave it out and it matches permission, so a
   #                  channel you restricted is restricted both ways. Set it to "" for a channel
   #                  anyone may read, which is what the ordinary public channels below are.
+  #
+  # These four are a starting point. Add a channel of your own by copying one under a new name
+  # in capitals, or delete the ones you do not want: an update leaves both as you made them. A
+  # new channel's display name and format go in the language file under the same name.
   LOCAL:
     permission: "velocitynetworkchat.channel.local"
     read-permission: ""
@@ -230,6 +235,11 @@ channels:
 # primary_group, prefix and suffix columns from your permission plugin so vault_prefix resolves.
 vault:
   prefix-placeholder-fallback: ""
+
+  # A prefix or suffix keeps its colours, fonts and hover text. A click action in one is ignored
+  # unless this is true. Leave it false if players can choose their own prefix or suffix
+  # anywhere on the network: a click in one would run a command as whoever clicks it.
+  allow-click-actions: false
 
 # Proxy-owned /msg (aliases: /tell, /w, /whisper, /pm, /m) and /r (alias: /reply). Looked up
 # network-wide via Velocity's own player list, so messaging works across backend servers

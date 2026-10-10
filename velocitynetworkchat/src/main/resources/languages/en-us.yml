@@ -64,7 +64,8 @@ player-actions:
       hover: "<gray>Ban <player></gray>"
 
 # How each channel is written. Which permissions, triggers, scope and range it has are in
-# config.yml, because those are the same whatever language the server speaks.
+# config.yml, because those are the same whatever language the server speaks. A channel you
+# added there gets its display-name and format here, under the same name.
 #
 # Placeholders: <player>, <message>, <server>, <channel>, <channel_key>, <vault_prefix>,
 # <vault_suffix>, <vault_group>. PlaceholderAPI %placeholders% work too with PAPIProxyBridge.

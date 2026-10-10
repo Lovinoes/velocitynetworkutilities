@@ -74,11 +74,17 @@ public final class VelocityNetworkUtilitiesPlugin {
      */
     @Subscribe(priority = Short.MIN_VALUE)
     public void onProxyShutdown(ProxyShutdownEvent event) {
-        if (messagingProvider != null) {
-            messagingProvider.stop();
-        }
-        if (databaseManager != null) {
-            databaseManager.close();
+        try {
+            if (messagingProvider != null) {
+                messagingProvider.stop();
+            }
+        } catch (RuntimeException e) {
+            logger.warn("The messaging provider did not stop cleanly.", e);
+        } finally {
+            // Whatever happened above: closing the database is what lets its queued writes finish.
+            if (databaseManager != null) {
+                databaseManager.close();
+            }
         }
         logger.info("VelocityNetworkUtilities shut down cleanly.");
     }

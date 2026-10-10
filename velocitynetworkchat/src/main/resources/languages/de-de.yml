@@ -66,7 +66,8 @@ player-actions:
       hover: "<gray><player> bannen</gray>"
 
 # Wie jeder Kanal geschrieben wird. Berechtigungen, Auslöser, Geltungsbereich und Reichweite
-# stehen in der config.yml, weil sie in jeder Sprache gleich sind.
+# stehen in der config.yml, weil sie in jeder Sprache gleich sind. Ein Kanal, den du dort selbst
+# angelegt hast, bekommt hier unter demselben Namen sein display-name und format.
 #
 # Platzhalter: <player>, <message>, <server>, <channel>, <channel_key>, <vault_prefix>,
 # <vault_suffix>, <vault_group>. Mit PAPIProxyBridge gehen auch %placeholder% von PlaceholderAPI.

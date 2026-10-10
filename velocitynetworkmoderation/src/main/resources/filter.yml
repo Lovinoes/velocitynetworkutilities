@@ -32,8 +32,8 @@
 #   A message hitting several categories is blocked if any of them blocks, and counts once if
 #   any of them counts. Staff with the notify permission from config.yml are told either way.
 #
-#   Put your own words in "custom", or in any category below. A category you invent yourself
-#   is removed when the plugin updates this file, so use these ones.
+#   Put your own words in "custom", or in any category below. You can also add categories of
+#   your own, or delete ones you do not want: an update leaves both as you made them.
 #
 # THIS LIST
 #

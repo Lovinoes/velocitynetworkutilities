@@ -7,6 +7,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
+import de.lovinoes.velocitynetworkutilities.util.Sessions;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 
@@ -63,8 +64,16 @@ public final class JoinLeaveListener {
         }
     }
 
+    /**
+     * Not for a connection that only shared the UUID: a second login of someone still online is
+     * turned away by the proxy, and announcing that as them leaving would be wrong twice over,
+     * once now and once when they really leave and nothing is said.
+     */
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
+        if (!Sessions.ended(proxyServer, event)) {
+            return;
+        }
         Player player = event.getPlayer();
         if (announced.remove(player.getUniqueId())) {
             broadcast(player, leaveFormat);

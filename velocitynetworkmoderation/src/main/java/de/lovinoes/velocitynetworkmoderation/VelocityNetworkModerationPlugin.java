@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @Plugin(
@@ -76,7 +77,7 @@ public final class VelocityNetworkModerationPlugin {
         Messages messages = new Messages(language,
                 config.getString("date-format", "dd.MM.yyyy HH:mm 'Uhr'"),
                 language.getString("words.permanent", "permanent"),
-                language.getString("words.console", "Console"));
+                consoleName(language.getString("words.console", "Console")));
 
         PunishmentDao dao = new PunishmentDao(VelocityNetworkAPI.get().database(),
                 config.getString("tables.punishments", "network_punishments"),
@@ -87,7 +88,7 @@ public final class VelocityNetworkModerationPlugin {
         punishmentManager.start();
 
         proxyServer.getEventManager().register(this,
-                new ConnectionListener(punishmentManager, messages, moduleLogger));
+                new ConnectionListener(proxyServer, punishmentManager, messages, moduleLogger));
         proxyServer.getEventManager().register(this,
                 new MuteListener(punishmentManager, messages, config.getStringList("mute.blocked-commands")));
 
@@ -101,12 +102,23 @@ public final class VelocityNetworkModerationPlugin {
     }
 
     /**
+     * The console's name is stored with every punishment it issues or lifts, in a column 32
+     * characters wide. A longer one would fail each of those writes on a strict database.
+     */
+    private static String consoleName(String configured) {
+        String name = configured.isBlank() ? "Console" : configured.strip();
+        return name.length() > 32 ? name.substring(0, 32) : name;
+    }
+
+    /**
      * The chat filter: its word list from filter.yml, and everything else from config.yml. A
      * category or punishment written wrongly is skipped with a warning naming it, rather than
      * stopping the plugin, which would take mutes and bans down with it.
      */
     private void registerFilter(YamlConfig config, Messages messages, System.Logger moduleLogger) {
-        YamlConfig wordList = YamlConfig.load(dataDirectory, "filter.yml", getClass().getClassLoader());
+        // Categories are the operator's to add and remove, so an update leaves theirs alone.
+        YamlConfig wordList = YamlConfig.load(dataDirectory, "filter.yml", "filter.yml",
+                getClass().getClassLoader(), Set.of("categories"));
         WordFilter words = WordFilter.compile(filterCategories(wordList), wordList.getStringList("allowed"),
                 moduleLogger);
 
@@ -203,8 +215,9 @@ public final class VelocityNetworkModerationPlugin {
         String seeVanished = VelocityNetworkAPI.get().seeVanishedPermission();
         String broadcastPermission = config.getString("permissions.see-broadcasts", "");
         // Clamped: a negative length would make substring throw, and a zero one would store
-        // every reason as empty. Neither is what anybody typing a number here meant.
-        int maxReason = Math.max(16, config.getInt("max-reason-length", 255));
+        // every reason as empty. Neither is what anybody typing a number here meant. And never
+        // above the reason column's 512, past which a strict database refuses the punishment.
+        int maxReason = Math.min(512, Math.max(16, config.getInt("max-reason-length", 255)));
 
         register(commandManager, config, messages, PunishmentType.BAN, "ban", seeVanished, broadcastPermission, maxReason);
         register(commandManager, config, messages, PunishmentType.IP_BAN, "banip", seeVanished, broadcastPermission, maxReason);

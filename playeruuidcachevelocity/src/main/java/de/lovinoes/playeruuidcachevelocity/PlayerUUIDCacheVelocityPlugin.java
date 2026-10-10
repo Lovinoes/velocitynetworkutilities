@@ -48,13 +48,14 @@ public final class PlayerUUIDCacheVelocityPlugin {
         YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", getClass().getClassLoader());
 
         String table = config.getString("table.name", "uuid_cache");
-        long lookupTimeout = config.getLong("mojang.lookup-timeout-ms", 5000);
+        // Clamped: the HTTP client refuses a timeout of zero or less by throwing.
+        long lookupTimeout = Math.max(250, config.getLong("mojang.lookup-timeout-ms", 5000));
 
         PlayerCacheDao dao = new PlayerCacheDao(VelocityNetworkAPI.get().database(), table);
         MojangLookupService mojangLookupService = new MojangLookupService(lookupExecutor, lookupTimeout);
         new PlayerCacheAPI(dao, mojangLookupService);
 
-        proxyServer.getEventManager().register(this, new PlayerConnectionListener());
+        proxyServer.getEventManager().register(this, new PlayerConnectionListener(proxyServer));
 
         logger.info("PlayerUUIDCacheVelocity initialized with table '{}'.", table);
     }
