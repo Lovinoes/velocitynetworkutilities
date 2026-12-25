@@ -1,0 +1,33 @@
+# Nachrichten für VelocityNetworkVotes, auf Deutsch. "" zeigt die Zeile nicht an.
+#
+# Diese Datei wird mit "language: de-de" in der config.yml ausgewählt.
+
+vote:
+  # An alle. <player> und <service>, der Name, den sich die Seite selbst gibt.
+  announcement: '<dark_gray>* <gray><player></gray> hat für uns abgestimmt. <gray>/vote</gray></dark_gray>'
+  # Beim Beitreten, an Spieler, die heute noch nicht abgestimmt haben, wenn reminder an ist.
+  reminder: "<gray>* Du hast heute noch nicht abgestimmt. <click:run_command:'/vote'><green>[Abstimmen]</green></click></gray>"
+
+party:
+  # An alle. <goal> ist die Anzahl der Stimmen, die nötig waren.
+  started: "<gold>* Abstimmungsfeier! <goal> Stimmen sind erreicht, alle auf dem Server bekommen eine Belohnung.</gold>"
+
+commands:
+  header: "<gray>Stimme für uns ab und erhalte eine Belohnung:</gray>"
+  # Eine Zeile je Eintrag unter links in der config.yml, ein Klick öffnet sie. <name> und <url>.
+  link: " <dark_gray>»</dark_gray> <green><name></green>"
+  # <votes> bisher, <goal> nötig, <left> fehlen noch.
+  party: "<gray>Abstimmungsfeier: <white><votes></white> von <white><goal></white> Stimmen</gray>"
+  # Die eigenen Zahlen. <total> insgesamt, <month> in diesem Monat.
+  own: "<gray>Deine Stimmen: <white><month></white> diesen Monat, <white><total></white> insgesamt</gray>"
+  streak: "<gray>Tage in Folge: <white><streak></white></gray>"
+
+  top-header: "<gray>Die meisten Stimmen diesen Monat:</gray>"
+  top-entry: " <dark_gray><place>.</dark_gray> <white><player></white> <gray><votes></gray>"
+  top-empty: "<gray>* Diesen Monat hat noch niemand abgestimmt.</gray>"
+
+  usage: "<gray>» /vote [top]</gray>"
+  usage-staff: "<gray>» /vote [top | test <player>]</gray>"
+  test-done: '<green>* Eine Teststimme für "<player>" wurde abgegeben.</green>'
+  player-not-found: '<dark_red>* Es wurde kein Spieler mit dem Namen "<target>" gefunden.</dark_red>'
+  failed: "<dark_red>* Das hat nicht geklappt. Siehe Konsole.</dark_red>"

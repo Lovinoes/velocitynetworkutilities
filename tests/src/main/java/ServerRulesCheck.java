@@ -51,16 +51,18 @@ public final class ServerRulesCheck {
     private static final String GLOBAL = "velocitynetworkchat.channel.global";
     private static final Logger LOG = LoggerFactory.getLogger("test");
 
-    private static final Fakes FAKES = new Fakes();
+    // New in main, since this runs once per database and nobody from the last round may be left.
+    private static Fakes fakes;
     private static MuteListener mute;
     private static FilterListener filter;
     private static ChatListener chat;
 
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
-        FAKES.servers.addAll(Set.of("lobby", "minigames", "quiet"));
-        FAKES.plugins.add("velocitynetworkchat");
-        FAKES.commands.addAll(Set.of("g", "m", "msg"));
+        fakes = new Fakes();
+        fakes.servers.addAll(Set.of("lobby", "minigames", "quiet"));
+        fakes.plugins.add("velocitynetworkchat");
+        fakes.commands.addAll(Set.of("g", "m", "msg"));
 
         ServerRules rules = reading(dir);
         try (DatabaseManager database = TestDatabase.open(dir)) {
@@ -96,11 +98,11 @@ public final class ServerRulesCheck {
                     disable: [chta]
                   broken: chat
                   empty:
-                """), FAKES.proxy, logger);
+                """), fakes.proxy, logger);
         Fakes.expect("a warning each for the unknown server, the unknown word and the two that say nothing",
                 warnings.size(), 4);
 
-        Fakes.Connection player = FAKES.joinOn("minigames", "Reader");
+        Fakes.Connection player = fakes.joinOn("minigames", "Reader");
         Fakes.expect("listed: off", rules.isOff(player.player, Feature.CHAT), true);
         Fakes.expect("in any capitals", rules.isOff(player.player, Feature.JOIN_MESSAGES), true);
         Fakes.expect("not listed: on", rules.isOff(player.player, Feature.FILTER), false);
@@ -116,17 +118,17 @@ public final class ServerRulesCheck {
         Fakes.expect("between two servers nothing is off", rules.isOff(player.player, Feature.VOTE_MESSAGES), false);
         Fakes.expect("the shipped config switches nothing off", ServerRules.read(YamlConfig.load(dir, "shipped.yml",
                 "config.yml", new URLClassLoader(new URL[] {Path.of("velocitynetworkutilities/src/main/resources")
-                        .toUri().toURL()}, null)), FAKES.proxy, logger).isOff(player.player, Feature.CHAT), false);
-        FAKES.online.clear();
+                        .toUri().toURL()}, null)), fakes.proxy, logger).isOff(player.player, Feature.CHAT), false);
+        fakes.online.clear();
         return rules;
     }
 
     private static void chat() throws Exception {
         System.out.println("== chat");
-        Fakes.Connection gamer = FAKES.joinOn("minigames", "Gamer", GLOBAL);
-        Fakes.Connection staff = FAKES.joinOn("minigames", "Staff", GLOBAL, STAFF);
-        Fakes.Connection visitor = FAKES.joinOn("lobby", "Visitor", GLOBAL);
-        Fakes.Connection admin = FAKES.joinOn("lobby", "Admin", GLOBAL, STAFF, "velocitynetworkvanish.see");
+        Fakes.Connection gamer = fakes.joinOn("minigames", "Gamer", GLOBAL);
+        Fakes.Connection staff = fakes.joinOn("minigames", "Staff", GLOBAL, STAFF);
+        Fakes.Connection visitor = fakes.joinOn("lobby", "Visitor", GLOBAL);
+        Fakes.Connection admin = fakes.joinOn("lobby", "Admin", GLOBAL, STAFF, "velocitynetworkvanish.see");
 
         PlayerChatEvent own = say(gamer, "gg everyone");
         Fakes.expect("chat off: the message goes on to the server, unchanged",
@@ -169,7 +171,7 @@ public final class ServerRulesCheck {
 
     private static void commands(PunishmentManager punishments) {
         System.out.println("== commands");
-        Fakes.Connection gamer = FAKES.joinOn("minigames", "Runner");
+        Fakes.Connection gamer = fakes.joinOn("minigames", "Runner");
         CommandExecuteEvent guild = run(gamer, "g Create Wolves");
         Fakes.expect("a listed command goes to the server", guild.getResult().isForwardToServer(), true);
         Fakes.expect("as typed", guild.getResult().getCommand().isEmpty(), true);
@@ -181,7 +183,7 @@ public final class ServerRulesCheck {
         Fakes.expect("while the proxy's own command is starred",
                 run(gamer, "msg Bob you bitch").getResult().getCommand().orElse(""), "msg Bob you *****");
 
-        punishments.punish(PunishmentType.MUTE, gamer.id, gamer.name, null, FAKES.proxy.getConsoleCommandSource(),
+        punishments.punish(PunishmentType.MUTE, gamer.id, gamer.name, null, fakes.proxy.getConsoleCommandSource(),
                 "spam", Punishment.PERMANENT).join();
         CommandExecuteEvent muted = run(gamer, "m Bob hi");
         Fakes.expect("muted: not even to the server", muted.getResult().isForwardToServer(), false);
@@ -189,20 +191,20 @@ public final class ServerRulesCheck {
 
         gamer.server = "lobby";
         Fakes.expect("elsewhere the command is ours", run(gamer, "g").getResult().isAllowed(), true);
-        CommandExecuteEvent console = new CommandExecuteEvent(FAKES.proxy.getConsoleCommandSource(), "g");
+        CommandExecuteEvent console = new CommandExecuteEvent(fakes.proxy.getConsoleCommandSource(), "g");
         new BackendCommands().onCommand(console);
         Fakes.expect("the console is on no server", console.getResult().isAllowed(), true);
     }
 
     private static void joinMessages() {
         System.out.println("== join messages");
-        FAKES.online.clear();
-        Fakes.Connection gamer = FAKES.joinOn("minigames", "Gamer");
-        Fakes.Connection visitor = FAKES.joinOn("lobby", "Visitor");
-        Fakes.Connection steve = FAKES.joinOn("lobby", "Steve");
-        JoinLeaveListener listener = new JoinLeaveListener(FAKES.proxy, "<player> joined", "<player> left", "see");
+        fakes.online.clear();
+        Fakes.Connection gamer = fakes.joinOn("minigames", "Gamer");
+        Fakes.Connection visitor = fakes.joinOn("lobby", "Visitor");
+        Fakes.Connection steve = fakes.joinOn("lobby", "Steve");
+        JoinLeaveListener listener = new JoinLeaveListener(fakes.proxy, "<player> joined", "<player> left", "see");
         listener.onServerPostConnect(new ServerPostConnectEvent(steve.player, null));
-        FAKES.online.remove(steve.id);
+        fakes.online.remove(steve.id);
         listener.onDisconnect(new DisconnectEvent(steve.player, DisconnectEvent.LoginStatus.SUCCESSFUL_LOGIN));
         Fakes.expect("shown on the lobby", visitor.toldPlain(), List.of("Steve joined", "Steve left"));
         Fakes.expect("not on the minigame", gamer.told.size(), 0);
@@ -216,16 +218,16 @@ public final class ServerRulesCheck {
         Messages messages = new Messages(yaml(dir, Files.readString(Path.of(
                 "velocitynetworkmoderation/src/main/resources/languages/en-us.yml"))), "dd.MM.yyyy", "permanent", "Console");
 
-        PunishmentManager punishments = new PunishmentManager(FAKES.proxy,
+        PunishmentManager punishments = new PunishmentManager(fakes.proxy,
                 new PunishmentDao(database, "network_punishments", "network_player_addresses"), messages, "exempt",
                 System.getLogger("t"));
         mute = new MuteListener(punishments, messages, List.of("m", "msg"));
-        filter = new FilterListener(FAKES.proxy, new ChatFilter(FAKES.proxy, messages, WordFilter.compile(List.of(
+        filter = new FilterListener(fakes.proxy, new ChatFilter(fakes.proxy, messages, WordFilter.compile(List.of(
                 new WordFilter.Category("insults", WordFilter.Action.CENSOR, false, List.of("bitch"))), List.of(),
                 System.getLogger("t")), "*", "", "", List.of(), System::currentTimeMillis, System.getLogger("t")),
                 List.of(), List.of("m", "msg"));
-        chat = new ChatListener(FAKES.proxy, new ChannelManager(config, language), new Ranks(false, ""), null,
-                new MentionService(FAKES.proxy, null, "<name>", null),
+        chat = new ChatListener(fakes.proxy, new ChannelManager(config, language), new Ranks(false, ""), null,
+                new MentionService(fakes.proxy, null, "<name>", null),
                 new ShowcaseService(null, null, language, false, 0, "", 1, List.of()), new PlaceholderResolver(LOG),
                 new SenderQueue(), "color", "", new PlayerActions(false, "", "", "", "", List.of()),
                 new AntiSpam(60_000, 60_000, true, "velocitynetworkvanish.see", language, System::currentTimeMillis), false);

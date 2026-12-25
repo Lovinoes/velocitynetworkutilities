@@ -21,7 +21,7 @@ public final class NoTextInConfigCheck {
     private static final List<String> PLUGINS = List.of(
             "velocitynetworkchat", "velocitynetworkmoderation", "velocitynetworkvanish",
             "velocitynetworkplayerinfo", "velocitynetworkutilities", "playeruuidcachevelocity",
-            "papernetworkchat", "papernetworkvanish");
+            "papernetworkchat", "papernetworkvanish", "velocitynetworkvotes");
 
     /**
      * Sound keys and channel identifiers are settings that happen to contain a colon or a dot,

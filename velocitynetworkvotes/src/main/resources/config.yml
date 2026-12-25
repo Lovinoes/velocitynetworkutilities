@@ -1,0 +1,61 @@
+# VelocityNetworkVotes: takes votes from vote sites, rewards them, and counts streaks and vote
+# parties. What a reward is, so items or money, is set in PaperNetworkVotes on the backend servers.
+#
+# Every message this plugin shows lives in languages/, not here.
+
+# Which language file under languages/ to use. Shipped: en-us, de-de, de-de-mixed.
+language: en-us
+
+# Where vote sites send votes to. This port has to be open in the firewall. Give a site the proxy's
+# address, this port, and
+#   keys/public.key  for sites that ask for a public key (the old protocol, v1)
+#   keys/token.txt   for sites that ask for a token (the new protocol, v2)
+# Moving from NuVotifier: copy its public.key and private.key into keys/ and nothing changes for the
+# sites that use them.
+listener:
+  host: "0.0.0.0"
+  port: 8192
+  # Many sites only know v1. It is the weaker one: whoever has the public key can fake a vote. Switch
+  # it off if all of yours support tokens.
+  v1-enabled: true
+
+# A second vote by the same player on the same site within this time is ignored. Sites allow one
+# every 12 or 24 hours, so this only stops repeated and faked ones. 0 counts everything.
+min-hours-between-votes: 11
+
+# Shown by /vote, in this order. The url has to start with https:// or http://.
+links:
+  - name: "Example"
+    url: "https://example.com/vote"
+
+# Tells everyone when somebody has voted.
+announcement:
+  enabled: true
+
+# Days in a row with at least one vote. Which day is worth what is set in PaperNetworkVotes. A day
+# ends at midnight in the time zone this proxy runs in.
+streaks:
+  enabled: true
+
+# After this many votes, everyone online gets the party reward and the count starts again.
+party:
+  enabled: true
+  goal: 50
+
+# Reminds players who have not voted today when they join.
+reminder:
+  enabled: false
+
+# The servers that pay rewards, by their names in velocity.toml. A player elsewhere gets theirs when
+# they come to one of these. [] means every server, which is only right if all of them share their
+# items and money.
+reward-servers: []
+
+permissions:
+  # /vote test <player>, a vote as if it came from a site.
+  test: "velocitynetworkvotes.test"
+
+table-prefix: "network_vote_"
+
+# Has to be the same in PaperNetworkVotes on every backend server.
+channel: "network:votes"

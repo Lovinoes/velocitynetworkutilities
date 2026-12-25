@@ -2,7 +2,7 @@
 // AllChecks. Nothing here is ever deployed.
 dependencies {
     listOf("networkutilitiescommon", "velocitynetworkutilities", "playeruuidcachevelocity", "velocitynetworkvanish",
-            "velocitynetworkchat", "velocitynetworkplayerinfo", "velocitynetworkmoderation", "papernetworkchat",
+            "velocitynetworkchat", "velocitynetworkplayerinfo", "velocitynetworkmoderation", "velocitynetworkvotes", "papernetworkchat",
             "papernetworkvanish")
         .forEach { implementation(project(":$it")) }
     implementation(rootProject.extra["velocityApi"] as String)

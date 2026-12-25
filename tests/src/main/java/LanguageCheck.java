@@ -24,7 +24,7 @@ public final class LanguageCheck {
 
     private static final List<String> PLUGINS = List.of(
             "velocitynetworkchat", "velocitynetworkmoderation",
-            "velocitynetworkvanish", "velocitynetworkplayerinfo");
+            "velocitynetworkvanish", "velocitynetworkplayerinfo", "velocitynetworkvotes");
     private static final List<String> LANGUAGES = List.of("en-us", "de-de", "de-de-mixed");
 
     private static int failures = 0;

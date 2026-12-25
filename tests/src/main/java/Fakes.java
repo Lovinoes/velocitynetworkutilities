@@ -80,6 +80,8 @@ final class Fakes {
         final String address;
         final List<Component> told = new CopyOnWriteArrayList<>();
         final List<Component> disconnectedWith = new CopyOnWriteArrayList<>();
+        /** Plugin messages to the backend through this player. */
+        final List<byte[]> sent = new CopyOnWriteArrayList<>();
         final Player player;
         /** The backend they are on, or null while on none. */
         volatile String server;
@@ -95,10 +97,7 @@ final class Fakes {
                         case "getUsername" -> name;
                         case "hasPermission" -> permissions.contains((String) arguments[0]);
                         case "getRemoteAddress" -> InetSocketAddress.createUnresolved(address, 25565);
-                        case "getCurrentServer" -> Optional.ofNullable(server).map(backend -> Proxy.newProxyInstance(
-                                Fakes.class.getClassLoader(), new Class<?>[] {ServerConnection.class}, (s, m, a) ->
-                                        m.getName().equals("getServerInfo") ? new ServerInfo(backend,
-                                                InetSocketAddress.createUnresolved("backend", 25565)) : null));
+                        case "getCurrentServer" -> Optional.ofNullable(connection());
                         case "sendMessage" -> {
                             if (arguments != null && arguments.length > 0 && arguments[0] instanceof Component c) {
                                 told.add(c);
@@ -119,6 +118,18 @@ final class Fakes {
                             }
                             yield type.isPrimitive() && type != void.class ? 0 : null;
                         }
+                    });
+        }
+
+        /** This player's connection to the backend they are on now. */
+        ServerConnection connection() {
+            String backend = server;
+            return backend == null ? null : (ServerConnection) Proxy.newProxyInstance(Fakes.class.getClassLoader(),
+                    new Class<?>[] {ServerConnection.class}, (p, method, arguments) -> switch (method.getName()) {
+                        case "getServerInfo" -> new ServerInfo(backend, InetSocketAddress.createUnresolved("backend", 25565));
+                        case "getPlayer" -> player;
+                        case "sendPluginMessage" -> sent.add((byte[]) arguments[1]);
+                        default -> null;
                     });
         }
 

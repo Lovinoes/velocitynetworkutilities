@@ -68,38 +68,14 @@ public final class PunishmentDao {
                 statement.executeUpdate(addresses);
                 // Every lookup is by victim or by address and filtered on active, so without
                 // these a busy network scans the whole table on every single login.
-                createIndex(statement, "idx_" + punishmentsTable + "_victim", punishmentsTable, "victim_uuid, active");
-                createIndex(statement, "idx_" + punishmentsTable + "_address", punishmentsTable, "victim_address, active");
+                databaseManager.createIndex(statement, "idx_" + punishmentsTable + "_victim", punishmentsTable, "victim_uuid, active");
+                databaseManager.createIndex(statement, "idx_" + punishmentsTable + "_address", punishmentsTable, "victim_address, active");
             } catch (SQLException e) {
                 throw new RuntimeException(e);
             }
         }).join();
         databaseManager.copyFromOldDatabase(punishmentsTable);
         databaseManager.copyFromOldDatabase(addressesTable);
-    }
-
-    /** MySQL's and MariaDB's error for creating an index under a name that is already taken. */
-    private static final int DUPLICATE_KEY_NAME = 1061;
-
-    /**
-     * Everything but MySQL understands CREATE INDEX IF NOT EXISTS; MySQL rejects the statement
-     * outright, which stopped the plugin loading there. So on MySQL and MariaDB the index is
-     * simply created, and being told it already exists is the answer wanted on every
-     * start after the first. MariaDB reports that the same way, so it does not matter which of
-     * the two is really behind either setting.
-     */
-    private void createIndex(Statement statement, String name, String table, String columns) throws SQLException {
-        if (!databaseManager.type().isMySqlFamily()) {
-            statement.executeUpdate("CREATE INDEX IF NOT EXISTS " + name + " ON " + table + " (" + columns + ")");
-            return;
-        }
-        try {
-            statement.executeUpdate("CREATE INDEX " + name + " ON " + table + " (" + columns + ")");
-        } catch (SQLException e) {
-            if (e.getErrorCode() != DUPLICATE_KEY_NAME) {
-                throw e;
-            }
-        }
     }
 
     /** @return the stored punishment, with the id the database assigned it. */

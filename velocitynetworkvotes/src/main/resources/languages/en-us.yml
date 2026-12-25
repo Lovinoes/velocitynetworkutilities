@@ -1,0 +1,33 @@
+# Messages for VelocityNetworkVotes, in English. "" shows nothing for that line.
+#
+# Pick this file with "language: en-us" in config.yml.
+
+vote:
+  # To everyone. <player> and <service>, the site's own name for itself.
+  announcement: '<dark_gray>* <gray><player></gray> voted for us. <gray>/vote</gray></dark_gray>'
+  # On joining, to players who have not voted today, if reminder is enabled.
+  reminder: "<gray>* You have not voted today. <click:run_command:'/vote'><green>[Vote]</green></click></gray>"
+
+party:
+  # To everyone. <goal> is how many votes it took.
+  started: "<gold>* Vote party! <goal> votes reached, everyone online gets a reward.</gold>"
+
+commands:
+  header: "<gray>Vote for us and get a reward:</gray>"
+  # One per link in config.yml, opened when clicked. <name> and <url>.
+  link: " <dark_gray>»</dark_gray> <green><name></green>"
+  # <votes> so far, <goal> needed, <left> missing.
+  party: "<gray>Vote party: <white><votes></white> of <white><goal></white> votes</gray>"
+  # Your own numbers. <total> ever, <month> this month.
+  own: "<gray>Your votes: <white><month></white> this month, <white><total></white> in total</gray>"
+  streak: "<gray>Days in a row: <white><streak></white></gray>"
+
+  top-header: "<gray>Most votes this month:</gray>"
+  top-entry: " <dark_gray><place>.</dark_gray> <white><player></white> <gray><votes></gray>"
+  top-empty: "<gray>* Nobody has voted this month yet.</gray>"
+
+  usage: "<gray>» /vote [top]</gray>"
+  usage-staff: "<gray>» /vote [top | test <player>]</gray>"
+  test-done: '<green>* Sent a test vote for "<player>".</green>'
+  player-not-found: '<dark_red>* No player named "<target>" was found.</dark_red>'
+  failed: "<dark_red>* That did not work. See the console.</dark_red>"
