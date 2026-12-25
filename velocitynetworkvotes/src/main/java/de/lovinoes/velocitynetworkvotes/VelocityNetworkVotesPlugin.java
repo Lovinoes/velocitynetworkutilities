@@ -12,6 +12,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.networkutilitiescommon.config.Language;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
+import de.lovinoes.velocitynetworkutilities.util.ChannelGuard;
 import de.lovinoes.velocitynetworkvotes.command.VoteCommand;
 import de.lovinoes.velocitynetworkvotes.listener.JoinListener;
 import org.slf4j.Logger;
@@ -46,7 +47,6 @@ public final class VelocityNetworkVotesPlugin {
     private final Path dataDirectory;
 
     private VoteReceiver receiver;
-    private RewardSender rewards;
 
     @Inject
     public VelocityNetworkVotesPlugin(ProxyServer proxyServer, Logger logger, @DataDirectory Path dataDirectory) {
@@ -57,6 +57,11 @@ public final class VelocityNetworkVotesPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        // Before anything that can fail. A backend pays whatever arrives on this channel, and without
+        // the guard the proxy would pass on what a modified client writes to it.
+        proxyServer.getChannelRegistrar().register(RewardSender.CHANNEL);
+        proxyServer.getEventManager().register(this, new ChannelGuard(RewardSender.CHANNEL));
+
         YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", getClass().getClassLoader());
         YamlConfig language = Language.load(dataDirectory, config, getClass().getClassLoader());
 
@@ -66,9 +71,8 @@ public final class VelocityNetworkVotesPlugin {
 
         VoteDao dao = new VoteDao(VelocityNetworkAPI.get().database(),
                 config.getString("table-prefix", "network_vote_"), ZoneId.systemDefault());
-        rewards = new RewardSender(proxyServer, logger, dao, config.getString("channel", "network:votes"),
-                config.getStringList("reward-servers"), partyGoal, System::currentTimeMillis);
-        rewards.start();
+        RewardSender rewards = new RewardSender(proxyServer, logger, dao, config.getStringList("reward-servers"),
+                partyGoal, System::currentTimeMillis);
         proxyServer.getEventManager().register(this, rewards);
         proxyServer.getScheduler().buildTask(this, rewards::run).delay(1, TimeUnit.MINUTES)
                 .repeat(1, TimeUnit.MINUTES).schedule();
@@ -122,9 +126,6 @@ public final class VelocityNetworkVotesPlugin {
     public void onProxyShutdown(ProxyShutdownEvent event) {
         if (receiver != null) {
             receiver.stop();
-        }
-        if (rewards != null) {
-            rewards.stop();
         }
     }
 }

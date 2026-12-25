@@ -10,7 +10,10 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.Server;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
@@ -156,6 +159,36 @@ final class Fakes {
     /** A second connection of the same account, which the proxy does not register. */
     static Connection duplicateOf(Connection original) {
         return new Connection(original.id, original.name, original.address, original.permissions);
+    }
+
+    /** What a fake does when called. Null stands for nothing, false or 0. */
+    interface Answer {
+        Object to(String method, Object[] arguments);
+    }
+
+    static <T> T fake(Class<T> type, Answer answer) {
+        return type.cast(Proxy.newProxyInstance(Fakes.class.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, arguments) -> {
+                    if (method.getName().equals("equals")) {
+                        return proxy == arguments[0];
+                    }
+                    if (method.getName().equals("hashCode")) {
+                        return System.identityHashCode(proxy);
+                    }
+                    Object result = answer.to(method.getName(), arguments);
+                    Class<?> returned = method.getReturnType();
+                    if (result == null && returned == boolean.class) {
+                        return false;
+                    }
+                    return result == null && returned.isPrimitive() && returned != void.class ? 0 : result;
+                }));
+    }
+
+    /** Makes this the running Paper server. Straight into the field: setServer wants a real one's build information. */
+    static void bukkit(Server server) throws ReflectiveOperationException {
+        Field field = Bukkit.class.getDeclaredField("server");
+        field.setAccessible(true);
+        field.set(null, server);
     }
 
     static SimpleCommand.Invocation invocation(CommandSource source, String alias, String... arguments) {

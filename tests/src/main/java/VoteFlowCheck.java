@@ -2,7 +2,6 @@ import checks.TestDatabase;
 import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.proxy.ServerConnection;
-import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 import de.lovinoes.playeruuidcachevelocity.PlayerCacheAPI;
@@ -10,6 +9,7 @@ import de.lovinoes.playeruuidcachevelocity.TestPlayers;
 import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
+import de.lovinoes.velocitynetworkutilities.util.ChannelGuard;
 import de.lovinoes.velocitynetworkvotes.RewardSender;
 import de.lovinoes.velocitynetworkvotes.Vote;
 import de.lovinoes.velocitynetworkvotes.VoteDao;
@@ -31,7 +31,6 @@ import java.util.concurrent.atomic.AtomicLong;
 /** A vote from arriving to being paid, on a proxy with a server that pays and one that does not. */
 public final class VoteFlowCheck {
 
-    private static final MinecraftChannelIdentifier CHANNEL = MinecraftChannelIdentifier.from("network:votes");
     private static final long HOUR = 3_600_000;
 
     // New in main, since this runs once per database and nobody from the last round may be left.
@@ -51,7 +50,7 @@ public final class VoteFlowCheck {
             PlayerCacheAPI players = TestPlayers.open(database);
             YamlConfig language = yaml(dir, Files.readString(Path.of("velocitynetworkvotes/src/main/resources/languages/en-us.yml")));
             VoteDao dao = new VoteDao(database, "network_vote_", ZoneId.systemDefault());
-            RewardSender rewards = new RewardSender(fakes.proxy, LoggerFactory.getLogger("test"), dao, "network:votes",
+            RewardSender rewards = new RewardSender(fakes.proxy, LoggerFactory.getLogger("test"), dao,
                     List.of("Survival"), 3, CLOCK::get);
             VoteService service = new VoteService(fakes.proxy, LoggerFactory.getLogger("test"), dao, rewards, language,
                     new VoteService.Settings(11 * HOUR, true, true, 3), CLOCK::get);
@@ -83,13 +82,14 @@ public final class VoteFlowCheck {
             rewards.onPluginMessage(message(steve.player, steve, ids.getFirst()));
             settle(dao);
             Fakes.expect("a player cannot confirm or ask for anything", dao.openRewards(List.of(steve.id)).join().size(), 2);
-            Fakes.expect("and it does not reach the server", message(steve.player, steve, 1L, rewards).getResult().isAllowed(), false);
+            PluginMessageEvent forged = message(steve.player, steve, 1L);
+            new ChannelGuard(RewardSender.CHANNEL).onPluginMessage(forged);
+            Fakes.expect("and it does not reach the server", forged.getResult().isAllowed(), false);
             rewards.onPluginMessage(message(alex.connection(), steve, ids.getFirst()));
             settle(dao);
             Fakes.expect("nor can somebody else's connection", dao.openRewards(List.of(steve.id)).join().size(), 2);
-            PluginMessageEvent garbage = new PluginMessageEvent(steve.connection(), steve.player, CHANNEL, new byte[] {101, 1});
-            rewards.onPluginMessage(garbage);
-            Fakes.expect("half a message is survived", garbage.getResult().isAllowed(), false);
+            rewards.onPluginMessage(new PluginMessageEvent(steve.connection(), steve.player, RewardSender.CHANNEL,
+                    new byte[] {101, 1}));
             ids.forEach(id -> rewards.onPluginMessage(message(steve.connection(), steve, id)));
             Fakes.waitUntil(() -> dao.openRewards(List.of(steve.id)).join().isEmpty());
             Fakes.expect("the server can", dao.openRewards(List.of(steve.id)).join().size(), 0);
@@ -203,14 +203,8 @@ public final class VoteFlowCheck {
     private static PluginMessageEvent message(Object source, Fakes.Connection target, long id) {
         boolean backend = source instanceof ServerConnection;
         return new PluginMessageEvent((com.velocitypowered.api.proxy.messages.ChannelMessageSource) source,
-                backend ? target.player : target.connection(), CHANNEL,
+                backend ? target.player : target.connection(), RewardSender.CHANNEL,
                 ByteBuffer.allocate(9).put((byte) 101).putLong(id).array());
-    }
-
-    private static PluginMessageEvent message(Object source, Fakes.Connection target, long id, RewardSender rewards) {
-        PluginMessageEvent event = message(source, target, id);
-        rewards.onPluginMessage(event);
-        return event;
     }
 
     private static YamlConfig yaml(Path dir, String text) throws Exception {

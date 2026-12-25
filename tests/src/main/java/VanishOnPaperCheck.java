@@ -4,7 +4,6 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import de.lovinoes.papernetworkvanish.VanishStateListener;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -13,8 +12,6 @@ import org.bukkit.scheduler.BukkitScheduler;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
-import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,25 +29,22 @@ public final class VanishOnPaperCheck {
     private static final Set<UUID> TAGGED = new java.util.HashSet<>();
 
     public static void main(String[] args) throws Exception {
-        BukkitScheduler scheduler = fake(BukkitScheduler.class, (method, arguments) -> {
+        BukkitScheduler scheduler = Fakes.fake(BukkitScheduler.class, (method, arguments) -> {
             if (method.equals("runTask") && arguments[1] instanceof Runnable task) {
                 task.run();
             }
             return null;
         });
-        // Straight into the field: setServer wants a real server's build information.
-        Field field = Bukkit.class.getDeclaredField("server");
-        field.setAccessible(true);
-        field.set(null, fake(Server.class, (method, arguments) -> switch (method) {
+        Fakes.bukkit(Fakes.fake(Server.class, (method, arguments) -> switch (method) {
             case "getLogger" -> Logger.getLogger("test");
             case "getPlayer" -> ONLINE.get((UUID) arguments[0]);
             case "getOnlinePlayers" -> List.copyOf(ONLINE.values());
             case "getScheduler" -> scheduler;
-            case "getPluginManager" -> fake(org.bukkit.plugin.PluginManager.class, (m, a) -> null);
+            case "getPluginManager" -> Fakes.fake(org.bukkit.plugin.PluginManager.class, (m, a) -> null);
             case "getName", "getVersion", "getBukkitVersion", "getMinecraftVersion" -> "test";
             default -> null;
         }));
-        Plugin plugin = fake(Plugin.class, (method, arguments) -> method.equals("getLogger") ? Logger.getLogger("test") : null);
+        Plugin plugin = Fakes.fake(Plugin.class, (method, arguments) -> method.equals("getLogger") ? Logger.getLogger("test") : null);
         VanishStateListener listener = new VanishStateListener(plugin, "see");
 
         Player steve = player("Steve");
@@ -116,7 +110,7 @@ public final class VanishOnPaperCheck {
 
     private static Player player(String name, String... permissions) {
         UUID id = UUID.randomUUID();
-        Player player = fake(Player.class, (method, arguments) -> switch (method) {
+        Player player = Fakes.fake(Player.class, (method, arguments) -> switch (method) {
             case "getUniqueId" -> id;
             case "getName", "toString" -> name;
             case "hasPermission" -> Set.of(permissions).contains(String.valueOf(arguments[0]));
@@ -128,28 +122,6 @@ public final class VanishOnPaperCheck {
         });
         ONLINE.put(id, player);
         return player;
-    }
-
-    private interface Answer {
-        Object to(String method, Object[] arguments);
-    }
-
-    private static <T> T fake(Class<T> type, Answer answer) {
-        return type.cast(Proxy.newProxyInstance(VanishOnPaperCheck.class.getClassLoader(), new Class<?>[] {type},
-                (proxy, method, arguments) -> {
-                    if (method.getName().equals("equals")) {
-                        return proxy == arguments[0];
-                    }
-                    if (method.getName().equals("hashCode")) {
-                        return System.identityHashCode(proxy);
-                    }
-                    Object result = answer.to(method.getName(), arguments);
-                    Class<?> returned = method.getReturnType();
-                    if (result == null && returned == boolean.class) {
-                        return false;
-                    }
-                    return result == null && returned.isPrimitive() && returned != void.class ? 0 : result;
-                }));
     }
 
     private VanishOnPaperCheck() {

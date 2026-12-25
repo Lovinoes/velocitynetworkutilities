@@ -21,7 +21,8 @@ public final class NoTextInConfigCheck {
     private static final List<String> PLUGINS = List.of(
             "velocitynetworkchat", "velocitynetworkmoderation", "velocitynetworkvanish",
             "velocitynetworkplayerinfo", "velocitynetworkutilities", "playeruuidcachevelocity",
-            "papernetworkchat", "papernetworkvanish", "velocitynetworkvotes");
+            "papernetworkchat", "papernetworkvanish", "velocitynetworkvotes",
+            "papernetworkvotes");
 
     /**
      * Sound keys and channel identifiers are settings that happen to contain a colon or a dot,
@@ -97,8 +98,9 @@ public final class NoTextInConfigCheck {
 
     @SuppressWarnings("unchecked")
     private static void flatten(String prefix, Map<String, Object> map, Map<String, Object> out) {
-        for (Map.Entry<String, Object> entry : map.entrySet()) {
-            String key = prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey();
+        // <?, ?>, since a key may be a number, such as a streak of 3 days.
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            String key = prefix.isEmpty() ? String.valueOf(entry.getKey()) : prefix + "." + entry.getKey();
             if (entry.getValue() instanceof Map<?, ?> child) {
                 flatten(key, (Map<String, Object>) child, out);
             } else {

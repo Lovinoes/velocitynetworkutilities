@@ -35,6 +35,8 @@ import java.util.stream.Collectors;
  */
 public final class RewardSender {
 
+    /** Fixed, so that the plugin can guard it before it has read any setting. */
+    public static final ChannelIdentifier CHANNEL = MinecraftChannelIdentifier.from("network:votes");
     public static final int TOP_SIZE = 10;
     /** So that a message stays well below the 32767 bytes a backend accepts. */
     private static final int PLAYERS_PER_MESSAGE = 500;
@@ -45,7 +47,6 @@ public final class RewardSender {
     private final ProxyServer proxyServer;
     private final Logger logger;
     private final VoteDao dao;
-    private final ChannelIdentifier channel;
     private final Set<String> rewardServers;
     private final int partyGoal;
     private final LongSupplier clock;
@@ -58,24 +59,15 @@ public final class RewardSender {
     private final Set<String> warnedServers = ConcurrentHashMap.newKeySet();
 
     /** @param rewardServers names of the servers that pay, or none for all of them */
-    public RewardSender(ProxyServer proxyServer, Logger logger, VoteDao dao, String channelName,
-                        Collection<String> rewardServers, int partyGoal, LongSupplier clock) {
+    public RewardSender(ProxyServer proxyServer, Logger logger, VoteDao dao, Collection<String> rewardServers,
+                        int partyGoal, LongSupplier clock) {
         this.proxyServer = proxyServer;
         this.logger = logger;
         this.dao = dao;
-        this.channel = MinecraftChannelIdentifier.from(channelName);
         this.rewardServers = rewardServers.stream().map(name -> name.strip().toLowerCase(Locale.ROOT))
                 .collect(Collectors.toUnmodifiableSet());
         this.partyGoal = partyGoal;
         this.clock = clock;
-    }
-
-    public void start() {
-        proxyServer.getChannelRegistrar().register(channel);
-    }
-
-    public void stop() {
-        proxyServer.getChannelRegistrar().unregister(channel);
     }
 
     public void run() {
@@ -111,7 +103,7 @@ public final class RewardSender {
                         + "reward is kept and tried again every minute. List only the servers that pay rewards under "
                         + "reward-servers to leave this one out.", server);
             }
-            connection.sendPluginMessage(channel, Protocol.reward(reward));
+            connection.sendPluginMessage(CHANNEL, Protocol.reward(reward));
         });
     }
 
@@ -136,23 +128,17 @@ public final class RewardSender {
                                     stats.getOrDefault(player.getUniqueId(), Stats.NONE)));
                             byte[] message = Protocol.state(partyAndTop.getKey(), partyGoal, partyAndTop.getValue(), theirs);
                             part.stream().flatMap(player -> player.getCurrentServer().stream()).findFirst()
-                                    .ifPresent(connection -> connection.sendPluginMessage(channel, message));
+                                    .ifPresent(connection -> connection.sendPluginMessage(CHANNEL, message));
                         }
                     });
                     return null;
                 });
     }
 
-    /** Last, so that no other plugin can set the result back to forward after this has decided. */
-    @Subscribe(priority = -32767)
+    @Subscribe
     public void onPluginMessage(PluginMessageEvent event) {
-        if (!event.getIdentifier().equals(channel)) {
-            return;
-        }
-        // Never passed on in either direction: a client that could write to this channel could
-        // have a backend pay it whatever it likes.
-        event.setResult(PluginMessageEvent.ForwardResult.handled());
-        if (!(event.getSource() instanceof ServerConnection connection)) {
+        // Only from a backend: a client can write to any channel it likes.
+        if (!event.getIdentifier().equals(CHANNEL) || !(event.getSource() instanceof ServerConnection connection)) {
             return;
         }
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(event.getData()))) {
@@ -163,7 +149,7 @@ public final class RewardSender {
                 dao.rewardPaid(id, connection.getPlayer().getUniqueId());
             }
         } catch (IOException e) {
-            logger.warn("Server '{}' sent a malformed message on {}.", connection.getServerInfo().getName(), channel.getId());
+            logger.warn("Server '{}' sent a malformed message on {}.", connection.getServerInfo().getName(), CHANNEL.getId());
         }
     }
 }

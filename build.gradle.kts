@@ -38,6 +38,11 @@ allprojects {
             forRepository { maven("https://repo.william278.net/releases") }
             filter { includeGroup("net.william278") }
         }
+        // PlaceholderAPI, for the same reason.
+        exclusiveContent {
+            forRepository { maven("https://repo.extendedclip.com/releases") }
+            filter { includeGroup("me.clip") }
+        }
         // Velocity-CTD's API, only ever asked for its own group, for the same reason.
         exclusiveContent {
             forRepository { maven("https://repo.velocityctd.com/snapshots") }

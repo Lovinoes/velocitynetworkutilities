@@ -3,11 +3,12 @@
 dependencies {
     listOf("networkutilitiescommon", "velocitynetworkutilities", "playeruuidcachevelocity", "velocitynetworkvanish",
             "velocitynetworkchat", "velocitynetworkplayerinfo", "velocitynetworkmoderation", "velocitynetworkvotes", "papernetworkchat",
-            "papernetworkvanish")
+            "papernetworkvanish", "papernetworkvotes")
         .forEach { implementation(project(":$it")) }
     implementation(rootProject.extra["velocityApi"] as String)
     implementation(rootProject.extra["paperApi"] as String)
     implementation("net.luckperms:api:5.5")
+    implementation("me.clip:placeholderapi:2.12.3") { isTransitive = false }
 }
 
 tasks.named("shadowJar") {

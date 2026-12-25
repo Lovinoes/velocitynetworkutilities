@@ -1,0 +1,25 @@
+# PaperNetworkVotes: pays vote rewards on this server, and offers the vote numbers as placeholders.
+#
+# Everything else, such as the vote sites, the party goal and all messages, is set in
+# VelocityNetworkVotes on the proxy. Install this only behind a proxy that has it, and update both
+# together. Which servers pay at all is reward-servers there.
+
+# Console commands without the "/", run in this order. <player> is the player's name, <uuid> their
+# UUID and <streak> their days in a row. [] pays nothing.
+rewards:
+  # For every vote.
+  vote:
+    - "minecraft:give <player> minecraft:diamond 1"
+
+  # For everyone who was online when a vote party started.
+  party:
+    - "minecraft:give <player> minecraft:diamond 3"
+
+  # On reaching exactly this many days in a row, on top of the reward for the vote itself.
+  streaks:
+    3:
+      - "minecraft:give <player> minecraft:emerald 3"
+    7:
+      - "minecraft:give <player> minecraft:emerald 8"
+    30:
+      - "minecraft:give <player> minecraft:netherite_ingot 1"

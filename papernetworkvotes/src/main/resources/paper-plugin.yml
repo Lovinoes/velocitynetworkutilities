@@ -1,0 +1,15 @@
+# A Paper plugin, not a Bukkit one. version and api-version are filled in at build time from
+# gradle.properties.
+name: PaperNetworkVotes
+version: '${pluginVersion}'
+main: de.lovinoes.papernetworkvotes.PaperNetworkVotesPlugin
+api-version: '${minecraftVersion}'
+authors: [Lovinoes]
+description: Backend half of the vote system. Pays the rewards and offers the numbers as placeholders.
+
+dependencies:
+  server:
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true

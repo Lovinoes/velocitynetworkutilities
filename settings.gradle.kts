@@ -10,6 +10,7 @@ include(
     "velocitynetworkmoderation",
     "velocitynetworkvotes",
     "papernetworkvanish",
+    "papernetworkvotes",
     "papernetworkchat",
     "tests"
 )
@@ -23,4 +24,5 @@ project(":velocitynetworkplayerinfo").projectDir = file("velocitynetworkplayerin
 project(":velocitynetworkmoderation").projectDir = file("velocitynetworkmoderation")
 project(":velocitynetworkvotes").projectDir = file("velocitynetworkvotes")
 project(":papernetworkvanish").projectDir = file("papernetworkvanish")
+project(":papernetworkvotes").projectDir = file("papernetworkvotes")
 project(":papernetworkchat").projectDir = file("papernetworkchat")
