@@ -2,9 +2,12 @@
 // AllChecks. Nothing here is ever deployed.
 dependencies {
     listOf("networkutilitiescommon", "velocitynetworkutilities", "playeruuidcachevelocity", "velocitynetworkvanish",
-            "velocitynetworkchat", "velocitynetworkplayerinfo", "velocitynetworkmoderation", "papernetworkchat")
+            "velocitynetworkchat", "velocitynetworkplayerinfo", "velocitynetworkmoderation", "papernetworkchat",
+            "papernetworkvanish")
         .forEach { implementation(project(":$it")) }
     implementation(rootProject.extra["velocityApi"] as String)
+    implementation(rootProject.extra["paperApi"] as String)
+    implementation("net.luckperms:api:5.5")
 }
 
 tasks.named("shadowJar") {

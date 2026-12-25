@@ -13,7 +13,6 @@ import de.lovinoes.velocitynetworkchat.AntiSpam;
 import de.lovinoes.velocitynetworkchat.ChannelManager;
 import de.lovinoes.velocitynetworkchat.PrivateMessageManager;
 import de.lovinoes.velocitynetworkchat.SenderQueue;
-import de.lovinoes.velocitynetworkchat.VaultDataCache;
 import de.lovinoes.velocitynetworkchat.listener.SessionCleanupListener;
 import de.lovinoes.velocitynetworkchat.showcase.ShowcaseService;
 import de.lovinoes.velocitynetworkmoderation.Messages;
@@ -50,7 +49,7 @@ public final class SessionCheck {
         helper();
 
         try (DatabaseManager database = TestDatabase.open(dir)) {
-            new VelocityNetworkAPI(database, new PluginMessagingProvider(), null);
+            new VelocityNetworkAPI(database, new PluginMessagingProvider());
             mute(dir, none, database);
             lastSeen(database);
         }
@@ -213,7 +212,7 @@ public final class SessionCheck {
         PrivateMessageManager messages = new PrivateMessageManager(fakes.proxy, "see", "color", "", "", "", "",
                 null, showcase, queue, antiSpam);
         SessionCleanupListener listener = new SessionCleanupListener(fakes.proxy, channels, messages, showcase, queue,
-                antiSpam, new VaultDataCache(null, ""));
+                antiSpam);
 
         Fakes.Connection mod = fakes.join("Mod", "9.9.9.9");
         channels.setActiveChannel(mod.id, "STAFF");

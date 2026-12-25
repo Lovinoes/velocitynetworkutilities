@@ -20,7 +20,7 @@ public final class CrossProxyCheck {
 
     public static void main(String[] args) throws Exception {
         PluginMessagingProvider bus = new PluginMessagingProvider();
-        VelocityNetworkAPI api = new VelocityNetworkAPI(null, bus, null);
+        VelocityNetworkAPI api = new VelocityNetworkAPI(null, bus);
         AtomicInteger snapshots = new AtomicInteger();
         ProxyServer proxy = (ProxyServer) Proxy.newProxyInstance(CrossProxyCheck.class.getClassLoader(),
                 new Class<?>[] {ProxyServer.class}, (p, method, arguments) -> switch (method.getName()) {

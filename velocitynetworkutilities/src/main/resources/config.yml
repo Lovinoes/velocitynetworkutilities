@@ -35,6 +35,3 @@ messaging:
     password: ""
     database: 0
     channel-prefix: "vnu"
-
-vault:
-  table: network_vault_cache

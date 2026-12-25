@@ -13,7 +13,6 @@ import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 import de.lovinoes.networkutilitiescommon.database.OldDatabase;
 import de.lovinoes.networkutilitiescommon.messaging.NetworkMessagingProvider;
 import de.lovinoes.networkutilitiescommon.messaging.RedisMessagingProvider;
-import de.lovinoes.networkutilitiescommon.vault.VaultCacheDao;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
 import org.slf4j.Logger;
@@ -41,7 +40,6 @@ public final class VelocityNetworkUtilitiesPlugin {
     private OldDatabase oldDatabase;
     private boolean moveFailed;
     private NetworkMessagingProvider messagingProvider;
-    private VelocityNetworkAPI networkAPI;
 
     @Inject
     public VelocityNetworkUtilitiesPlugin(ProxyServer proxyServer, Logger logger, @DataDirectory Path dataDirectory) {
@@ -75,9 +73,7 @@ public final class VelocityNetworkUtilitiesPlugin {
         this.messagingProvider.start();
         logger.info("Messaging provider active: {}", messagingType);
 
-        String vaultCacheTable = config.getString("vault.table", "network_vault_cache");
-        VaultCacheDao vaultCacheDao = new VaultCacheDao(databaseManager, vaultCacheTable);
-        this.networkAPI = new VelocityNetworkAPI(databaseManager, messagingProvider, vaultCacheDao);
+        new VelocityNetworkAPI(databaseManager, messagingProvider);
 
         logger.info("VelocityNetworkUtilities core initialized.");
     }
@@ -152,9 +148,5 @@ public final class VelocityNetworkUtilitiesPlugin {
             logger.error("Could not move the SQLite database from {} to {}. Move it by hand, or set "
                     + "database.sqlite.file back to plugins/VelocityNetworkUtilities/data.db.", legacy, target, e);
         }
-    }
-
-    public VelocityNetworkAPI networkAPI() {
-        return networkAPI;
     }
 }

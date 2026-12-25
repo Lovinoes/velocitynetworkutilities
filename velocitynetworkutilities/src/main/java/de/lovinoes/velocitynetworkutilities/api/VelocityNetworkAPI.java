@@ -3,7 +3,6 @@ package de.lovinoes.velocitynetworkutilities.api;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 import de.lovinoes.networkutilitiescommon.messaging.NetworkMessagingProvider;
 import de.lovinoes.networkutilitiescommon.vanish.VanishPermissions;
-import de.lovinoes.networkutilitiescommon.vault.VaultCacheDao;
 
 import java.util.Set;
 import java.util.UUID;
@@ -19,14 +18,12 @@ public final class VelocityNetworkAPI {
 
     private final DatabaseManager databaseManager;
     private final NetworkMessagingProvider messagingProvider;
-    private final VaultCacheDao vaultCacheDao;
     private final Set<UUID> vanishedPlayers = ConcurrentHashMap.newKeySet();
     private volatile String seeVanishedPermission = VanishPermissions.SEE_VANISHED;
 
-    public VelocityNetworkAPI(DatabaseManager databaseManager, NetworkMessagingProvider messagingProvider, VaultCacheDao vaultCacheDao) {
+    public VelocityNetworkAPI(DatabaseManager databaseManager, NetworkMessagingProvider messagingProvider) {
         this.databaseManager = databaseManager;
         this.messagingProvider = messagingProvider;
-        this.vaultCacheDao = vaultCacheDao;
         instance = this;
     }
 
@@ -43,10 +40,6 @@ public final class VelocityNetworkAPI {
 
     public NetworkMessagingProvider messaging() {
         return messagingProvider;
-    }
-
-    public VaultCacheDao vaultCache() {
-        return vaultCacheDao;
     }
 
     /**

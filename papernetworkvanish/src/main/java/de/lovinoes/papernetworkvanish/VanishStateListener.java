@@ -1,22 +1,22 @@
 package de.lovinoes.papernetworkvanish;
 
-import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
+import com.destroystokyo.paper.event.brigadier.AsyncPlayerSendSuggestionsEvent;
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.Suggestions;
 import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.server.TabCompleteEvent;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +43,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * view of the world on each message. That keeps it correct after a restart or a missed message.
  */
 public final class VanishStateListener implements Listener, PluginMessageListener {
+
+    /** What other plugins look for: HuskHomes, TAB and most others treat a player carrying it as gone. */
+    private static final String VANISHED_TAG = "vanished";
 
     private final Plugin plugin;
     private final String seeVanishedPermission;
@@ -135,6 +138,25 @@ public final class VanishStateListener implements Listener, PluginMessageListene
         }
     }
 
+    /**
+     * First of all, so that whatever else greets a joining player already sees the tag. Taken off
+     * as well: the server keeps it while a player is away, where they may have been unvanished.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoinTag(PlayerJoinEvent event) {
+        tag(event.getPlayer(), vanishedPlayers.containsKey(event.getPlayer().getUniqueId()));
+    }
+
+    // Deprecated by Paper, but what the plugins it is for still read.
+    @SuppressWarnings("deprecation")
+    private void tag(Player player, boolean vanished) {
+        if (vanished) {
+            player.setMetadata(VANISHED_TAG, new FixedMetadataValue(plugin, true));
+        } else {
+            player.removeMetadata(VANISHED_TAG, plugin);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player joined = event.getPlayer();
@@ -160,45 +182,28 @@ public final class VanishStateListener implements Listener, PluginMessageListene
     }
 
     /**
-     * Paper fires this first, off the main thread, for command completions. Filtering both this
-     * and the synchronous TabCompleteEvent below covers whichever path a given plugin's
-     * completions travel, since that depends on how it registered its command.
+     * The last stop of every suggestion list before it reaches the player, whichever way the
+     * command was registered. The older tab-complete events miss commands built with Brigadier.
      */
     @EventHandler(priority = EventPriority.HIGH)
-    public void onAsyncTabComplete(AsyncTabCompleteEvent event) {
-        if (vanishedPlayers.isEmpty() || canSeeVanished(event.getSender())) {
+    public void onSuggestions(AsyncPlayerSendSuggestionsEvent event) {
+        if (vanishedPlayers.isEmpty() || event.getPlayer().hasPermission(seeVanishedPermission)) {
             return;
         }
-        event.setCompletions(withoutVanishedNames(event.getCompletions()));
-    }
-
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onTabComplete(TabCompleteEvent event) {
-        if (vanishedPlayers.isEmpty() || canSeeVanished(event.getSender())) {
-            return;
-        }
-        event.setCompletions(withoutVanishedNames(event.getCompletions()));
-    }
-
-    private boolean canSeeVanished(CommandSender sender) {
-        return sender.hasPermission(seeVanishedPermission);
-    }
-
-    private List<String> withoutVanishedNames(List<String> completions) {
+        Suggestions suggestions = event.getSuggestions();
         Set<String> hidden = new HashSet<>();
         for (String name : vanishedPlayers.values()) {
             hidden.add(name.toLowerCase(Locale.ROOT));
         }
-        List<String> filtered = new ArrayList<>(completions.size());
-        for (String completion : completions) {
-            if (!hidden.contains(completion.toLowerCase(Locale.ROOT))) {
-                filtered.add(completion);
-            }
-        }
-        return filtered;
+        List<Suggestion> shown = suggestions.getList().stream()
+                .filter(suggestion -> !hidden.contains(suggestion.getText().toLowerCase(Locale.ROOT)))
+                .toList();
+        event.setSuggestions(new Suggestions(suggestions.getRange(), shown));
     }
 
     private void applyVisibility(Player target, boolean vanished) {
+        // Before anyone is hidden or shown, so a plugin that reacts to that finds it in place.
+        tag(target, vanished);
         int affected = 0;
         int skippedByPermission = 0;
         for (Player viewer : Bukkit.getOnlinePlayers()) {

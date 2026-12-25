@@ -231,8 +231,8 @@ channels:
     scope: NETWORK
     distance: 0
 
-# Reads the network_vault_cache table owned by VelocityNetworkUtilities. Populate its uuid,
-# primary_group, prefix and suffix columns from your permission plugin so vault_prefix resolves.
+# <vault_prefix>, <vault_suffix> and <vault_group> in the channel formats come from LuckPerms on
+# this proxy. Without LuckPerms, and for a player who has none, they show the text below.
 vault:
   prefix-placeholder-fallback: ""
 

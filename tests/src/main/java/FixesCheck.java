@@ -58,7 +58,7 @@ public final class FixesCheck {
 
         // One connection, so that the order of the writes below is certain.
         try (DatabaseManager database = TestDatabase.open(dir, 1)) {
-            new VelocityNetworkAPI(database, new PluginMessagingProvider(), null);
+            new VelocityNetworkAPI(database, new PluginMessagingProvider());
             storedState(database);
             moderation(dir, none, database);
         }
@@ -298,7 +298,12 @@ public final class FixesCheck {
         AtomicBoolean vanished = new AtomicBoolean(true);
         // Asked for while true, flipped before it can run: what is stored is the newer state.
         CompletableFuture<Void> gate = new CompletableFuture<>();
-        CompletableFuture<Void> blocker = database.executeVoid(connection -> gate.join());
+        CompletableFuture<Void> started = new CompletableFuture<>();
+        CompletableFuture<Void> blocker = database.executeVoid(connection -> {
+            started.complete(null);
+            gate.join();
+        });
+        started.join();
         CompletableFuture<Void> write = vanish.setVanished(staff, vanished::get);
         vanished.set(false);
         gate.complete(null);

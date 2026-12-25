@@ -10,8 +10,8 @@ import de.lovinoes.velocitynetworkchat.ChatChannel;
 import de.lovinoes.velocitynetworkchat.MentionService;
 import de.lovinoes.velocitynetworkchat.PlaceholderResolver;
 import de.lovinoes.velocitynetworkchat.PlayerActions;
+import de.lovinoes.velocitynetworkchat.Ranks;
 import de.lovinoes.velocitynetworkchat.SenderQueue;
-import de.lovinoes.velocitynetworkchat.VaultDataCache;
 import de.lovinoes.velocitynetworkchat.backend.BackendBridge;
 import de.lovinoes.velocitynetworkchat.showcase.ShowcaseService;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
@@ -51,7 +51,7 @@ public final class ChatListener {
 
     private final ProxyServer proxyServer;
     private final ChannelManager channelManager;
-    private final VaultDataCache vaultDataCache;
+    private final Ranks ranks;
     private final BackendBridge bridge;
     private final MentionService mentionService;
     private final ShowcaseService showcaseService;
@@ -68,7 +68,7 @@ public final class ChatListener {
      *                         unless the operator says so: on a server where players can choose
      *                         their own prefix, a click in one runs a command as whoever clicks.
      */
-    public ChatListener(ProxyServer proxyServer, ChannelManager channelManager, VaultDataCache vaultDataCache,
+    public ChatListener(ProxyServer proxyServer, ChannelManager channelManager, Ranks ranks,
                          BackendBridge bridge, MentionService mentionService, ShowcaseService showcaseService,
                          PlaceholderResolver placeholderResolver, SenderQueue senderQueue, String colorPermission,
                          String noChannelPermissionFormat, PlayerActions playerActions, AntiSpam antiSpam,
@@ -76,7 +76,7 @@ public final class ChatListener {
         this.rankClickActions = rankClickActions;
         this.proxyServer = proxyServer;
         this.channelManager = channelManager;
-        this.vaultDataCache = vaultDataCache;
+        this.ranks = ranks;
         this.bridge = bridge;
         this.mentionService = mentionService;
         this.showcaseService = showcaseService;
@@ -241,9 +241,9 @@ public final class ChatListener {
                 Placeholder.unparsed("channel", channel.displayName()),
                 Placeholder.unparsed("channel_key", channel.key()),
                 // Components, not text: prefixes come from the permission plugin with their own colours.
-                Placeholder.component("vault_prefix", rank(vaultDataCache.getPrefix(sender.getUniqueId()))),
-                Placeholder.component("vault_suffix", rank(vaultDataCache.getSuffix(sender.getUniqueId()))),
-                Placeholder.unparsed("vault_group", vaultDataCache.getGroup(sender.getUniqueId()))
+                Placeholder.component("vault_prefix", rank(ranks.prefix(sender.getUniqueId()))),
+                Placeholder.component("vault_suffix", rank(ranks.suffix(sender.getUniqueId()))),
+                Placeholder.unparsed("vault_group", ranks.group(sender.getUniqueId()))
         };
     }
 

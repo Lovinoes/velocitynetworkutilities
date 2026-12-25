@@ -30,6 +30,7 @@ import de.lovinoes.networkutilitiescommon.config.Language;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
 import de.lovinoes.networkutilitiescommon.sound.ConfiguredSound;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
+import de.lovinoes.velocitynetworkutilities.util.SignedChat;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -45,7 +46,9 @@ import java.util.Set;
         authors = {"Lovinoes"},
         dependencies = {
                 @Dependency(id = "velocitynetworkutilities"),
-                @Dependency(id = "velocitynetworkvanish", optional = true)
+                @Dependency(id = "velocitynetworkvanish", optional = true),
+                @Dependency(id = "luckperms", optional = true),
+                @Dependency(id = "signedvelocity", optional = true)
         }
 )
 public final class VelocityNetworkChatPlugin {
@@ -64,6 +67,8 @@ public final class VelocityNetworkChatPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        SignedChat.requireSignedVelocity(proxyServer, logger);
+
         // Channels and action buttons are the operator's to add and remove, in config.yml and in
         // the language files alike, so an update must leave the ones it does not know alone.
         Set<String> ownEntries = Set.of("channels", "player-actions.actions");
@@ -73,8 +78,8 @@ public final class VelocityNetworkChatPlugin {
         YamlConfig messages = Language.load(dataDirectory, config, getClass().getClassLoader(), ownEntries);
 
         ChannelManager channelManager = new ChannelManager(config, messages);
-        String vaultFallback = config.getString("vault.prefix-placeholder-fallback", "");
-        VaultDataCache vaultDataCache = new VaultDataCache(VelocityNetworkAPI.get().vaultCache(), vaultFallback);
+        Ranks ranks = new Ranks(proxyServer.getPluginManager().isLoaded("luckperms"),
+                config.getString("vault.prefix-placeholder-fallback", ""));
         String colorPermission = config.getString("chat.color-permission", "velocitynetworkchat.color");
         String seeVanishedPermission = VelocityNetworkAPI.get().seeVanishedPermission();
 
@@ -132,7 +137,7 @@ public final class VelocityNetworkChatPlugin {
                         showcaseKind(config, "inventory", Protocol.INVENTORY),
                         showcaseKind(config, "position", Protocol.POSITION)));
 
-        proxyServer.getEventManager().register(this, new ChatListener(proxyServer, channelManager, vaultDataCache,
+        proxyServer.getEventManager().register(this, new ChatListener(proxyServer, channelManager, ranks,
                 bridge, mentionService, showcaseService, placeholderResolver, senderQueue, colorPermission,
                 messages.getString("no-channel-permission", ""),
                 playerActions, antiSpam,
@@ -193,7 +198,7 @@ public final class VelocityNetworkChatPlugin {
         commandManager.register(replyMeta, new ReplyCommand(privateMessageManager, messagePermission, messages));
 
         proxyServer.getEventManager().register(this, new SessionCleanupListener(proxyServer, channelManager, privateMessageManager,
-                showcaseService, senderQueue, antiSpam, vaultDataCache));
+                showcaseService, senderQueue, antiSpam));
 
         logger.info("VelocityNetworkChat initialized with {} channels.", channelManager.channels().size());
     }

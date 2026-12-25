@@ -26,6 +26,7 @@ import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentDao;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentManager;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentType;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
+import de.lovinoes.velocitynetworkutilities.util.SignedChat;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -48,7 +49,8 @@ import java.util.concurrent.TimeUnit;
                 @Dependency(id = "velocitynetworkutilities"),
                 @Dependency(id = "playeruuidcachevelocity"),
                 @Dependency(id = "velocitynetworkvanish", optional = true),
-                @Dependency(id = "velocitynetworkchat", optional = true)
+                @Dependency(id = "velocitynetworkchat", optional = true),
+                @Dependency(id = "signedvelocity", optional = true)
         }
 )
 public final class VelocityNetworkModerationPlugin {
@@ -68,6 +70,11 @@ public final class VelocityNetworkModerationPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        // VelocityNetworkChat says the same when it is there.
+        if (!proxyServer.getPluginManager().isLoaded("velocitynetworkchat")) {
+            SignedChat.requireSignedVelocity(proxyServer, logger);
+        }
+
         YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", getClass().getClassLoader());
         System.Logger moduleLogger = System.getLogger(getClass().getName());
 
