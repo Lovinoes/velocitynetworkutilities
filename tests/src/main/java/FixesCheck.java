@@ -15,8 +15,10 @@ import de.lovinoes.velocitynetworkchat.PrivateMessageManager;
 import de.lovinoes.velocitynetworkchat.SenderQueue;
 import de.lovinoes.velocitynetworkchat.command.ReplyCommand;
 import de.lovinoes.velocitynetworkchat.showcase.ShowcaseService;
+import de.lovinoes.velocitynetworkmoderation.VelocityNetworkModerationPlugin;
 import de.lovinoes.velocitynetworkmoderation.Messages;
 import de.lovinoes.velocitynetworkmoderation.command.PunishCommand;
+import de.lovinoes.velocitynetworkmoderation.filter.WordFilter;
 import de.lovinoes.velocitynetworkmoderation.punishment.Punishment;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentDao;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentManager;
@@ -27,8 +29,10 @@ import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -54,6 +58,7 @@ public final class FixesCheck {
         rankPrefix();
         brokenConfig(dir, none);
         channels(dir, none);
+        filterCategories(dir, none);
         database(dir, none);
         reply(dir, none);
 
@@ -231,6 +236,24 @@ public final class FixesCheck {
         Fakes.expect("shipped: local range", shipped.byKey("LOCAL").orElseThrow().distance(), 100);
     }
 
+    /** A category named with a number stopped the plugin before it registered /ban and the others. */
+    private static void filterCategories(Path dir, ClassLoader none) throws Exception {
+        System.out.println("== filter categories");
+        Files.writeString(dir.resolve("numbers.yml"), """
+                categories:
+                  1488:
+                    action: block
+                    words: [abc]
+                """);
+        Constructor<?> constructor = VelocityNetworkModerationPlugin.class.getConstructors()[0];
+        Method read = VelocityNetworkModerationPlugin.class.getDeclaredMethod("filterCategories", YamlConfig.class);
+        read.setAccessible(true);
+        Object categories = read.invoke(constructor.newInstance(null, LoggerFactory.getLogger("test"), dir),
+                YamlConfig.load(dir, "numbers.yml", none));
+        Fakes.expect("a number is a name like any other", categories, List.of(
+                new WordFilter.Category("1488", WordFilter.Action.BLOCK, true, List.of("abc"))));
+    }
+
     /** Work handed in after shutdown fails through its future, and odd pool settings do not throw. */
     private static void database(Path dir, ClassLoader none) throws Exception {
         System.out.println("== database");
@@ -308,7 +331,7 @@ public final class FixesCheck {
         gate.complete(null);
         blocker.join();
         write.join();
-        Fakes.expect("the state at the time of writing is what is stored", vanish.isVanished(staff).join(), false);
+        Fakes.expect("the state at the time of writing is what is stored", vanish.loadVanishedPlayers().join().contains(staff), false);
         vanish.setVanished(staff, true).join();
         Fakes.expect("the plain form still stores what it is given", vanish.loadVanishedPlayers().join(), java.util.Set.of(staff));
 

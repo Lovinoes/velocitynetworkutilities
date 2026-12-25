@@ -95,6 +95,15 @@ public final class VoteDaoCheck {
             Fakes.expect("and leaves nothing behind", dao.openRewards(both).join(), before);
             Fakes.expect("not even in the count", stats(dao, alex, at(4, 6, 0)).total(), 1);
 
+            System.out.println("== the clock is put back");
+            Rules any = new Rules(0, false, 0, List.of());
+            dao.store(alex, "Alex", "d", at(6, 1, 12), any).join();
+            long paid = dao.openRewards(List.of(alex)).join().getLast().id();
+            VoteDao restarted = new VoteDao(database, "network_vote_", BERLIN);
+            restarted.store(alex, "Alex", "d", at(6, 1, 11), any).join();
+            Fakes.expect("rewards still get higher numbers, or the server would take them for paid",
+                    restarted.openRewards(List.of(alex)).join().getLast().id() > paid, true);
+
             System.out.println("== many players");
             List<UUID> crowd = new ArrayList<>(IntStream.range(0, 1200).mapToObj(i -> UUID.randomUUID()).toList());
             crowd.add(steve);

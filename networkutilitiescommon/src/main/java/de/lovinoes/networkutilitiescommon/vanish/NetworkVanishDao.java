@@ -59,20 +59,6 @@ public final class NetworkVanishDao {
         });
     }
 
-    public CompletableFuture<Boolean> isVanished(UUID uuid) {
-        return databaseManager.execute(connection -> {
-            String sql = "SELECT vanished FROM " + table + " WHERE uuid = ?";
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, uuid.toString());
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    return resultSet.next() && resultSet.getBoolean("vanished");
-                }
-            } catch (SQLException e) {
-                throw new RuntimeException(e);
-            }
-        });
-    }
-
     public CompletableFuture<Void> setVanished(UUID uuid, boolean vanished) {
         return setVanished(uuid, () -> vanished);
     }

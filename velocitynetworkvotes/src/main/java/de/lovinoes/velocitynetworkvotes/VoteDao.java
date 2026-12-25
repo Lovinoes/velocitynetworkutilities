@@ -59,8 +59,8 @@ public final class VoteDao {
     private final String rewards;
 
     /**
-     * Rising, and never used twice even with new tables, because a backend remembers the highest
-     * one it has paid each player.
+     * Rising, and never used twice even with new tables or a clock that was put back, because a
+     * backend remembers the highest one it has paid each player and skips everything up to it.
      */
     private final AtomicLong lastRewardId = new AtomicLong();
 
@@ -96,6 +96,16 @@ public final class VoteDao {
         for (String table : List.of(log, players, party, rewards)) {
             database.copyFromOldDatabase(table);
         }
+        lastRewardId.set(database.execute(connection -> {
+            try (Statement statement = connection.createStatement();
+                 ResultSet row = statement.executeQuery("SELECT MAX(voted_at) FROM " + log)) {
+                // Numbers start at the time of the vote. One vote uses a few, a vote party one per
+                // player, so a million is more than the last vote can have used.
+                return row.next() ? row.getLong(1) * 1000 + 1_000_000 : 0L;
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+        }).join());
     }
 
     /** Stores a vote and everything that follows from it, or nothing at all. */
@@ -106,7 +116,7 @@ public final class VoteDao {
             }
             update(connection, "INSERT INTO " + log + " (uuid, service, voted_at) VALUES (?, ?, ?)",
                     player.toString(), service, now);
-            addReward(connection, player, Kind.VOTE, 1);
+            addReward(connection, player, Kind.VOTE, 1, now);
 
             long today = day(now);
             int streak = 1;
@@ -133,9 +143,9 @@ public final class VoteDao {
                         + " VALUES (?, ?, 1, ?, ?)", player.toString(), username, streak, today);
             }
             if (rules.streaks() && firstToday) {
-                addReward(connection, player, Kind.STREAK, streak);
+                addReward(connection, player, Kind.STREAK, streak, now);
             }
-            return new Stored(true, rules.partyGoal() > 0 && countForParty(connection, rules));
+            return new Stored(true, rules.partyGoal() > 0 && countForParty(connection, rules, now));
         });
     }
 
@@ -147,7 +157,7 @@ public final class VoteDao {
     }
 
     /** Everyone online gets the party, whoever voted. */
-    private boolean countForParty(Connection connection, Rules rules) throws SQLException {
+    private boolean countForParty(Connection connection, Rules rules, long now) throws SQLException {
         if (update(connection, "UPDATE " + party + " SET votes = votes + 1 WHERE id = 1") == 0) {
             update(connection, "INSERT INTO " + party + " (id, votes) VALUES (1, 1)");
         }
@@ -156,13 +166,13 @@ public final class VoteDao {
         }
         update(connection, "UPDATE " + party + " SET votes = 0 WHERE id = 1");
         for (UUID player : rules.online()) {
-            addReward(connection, player, Kind.PARTY, 1);
+            addReward(connection, player, Kind.PARTY, 1, now);
         }
         return true;
     }
 
-    private void addReward(Connection connection, UUID player, Kind kind, int amount) throws SQLException {
-        long id = lastRewardId.updateAndGet(last -> Math.max(last + 1, System.currentTimeMillis() * 1000));
+    private void addReward(Connection connection, UUID player, Kind kind, int amount, long now) throws SQLException {
+        long id = lastRewardId.updateAndGet(last -> Math.max(last + 1, now * 1000));
         update(connection, "INSERT INTO " + rewards + " (id, uuid, kind, amount) VALUES (?, ?, ?, ?)",
                 id, player.toString(), kind.name(), amount);
     }

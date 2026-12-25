@@ -145,8 +145,10 @@ public final class VelocityNetworkModerationPlugin {
 
     private List<WordFilter.Category> filterCategories(YamlConfig wordList) {
         List<WordFilter.Category> categories = new ArrayList<>();
-        for (Map.Entry<String, Object> entry : wordList.getSection("categories").entrySet()) {
-            String name = entry.getKey();
+        // <?, ?>, since a name like 1488 is read as a number.
+        Map<?, ?> written = wordList.getSection("categories");
+        for (Map.Entry<?, ?> entry : written.entrySet()) {
+            String name = String.valueOf(entry.getKey());
             if (!(entry.getValue() instanceof Map<?, ?> section)) {
                 logger.warn("filter.yml: category '{}' is not a section with action, counts and words; skipping it.",
                         name);

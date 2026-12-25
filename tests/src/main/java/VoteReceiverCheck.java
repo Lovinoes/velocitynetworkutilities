@@ -11,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -73,12 +74,16 @@ public final class VoteReceiverCheck {
 
         System.out.println("== too many, too slow");
         List<Socket> idle = new ArrayList<>();
-        for (int i = 0; i < 32; i++) {
-            Socket socket = new Socket("127.0.0.1", port);
-            socket.getInputStream().read();
-            idle.add(socket);
+        for (int i = 0; i < 4; i++) {
+            idle.add(idleFrom("127.0.0.2"));
         }
-        Fakes.expect("the 33rd is turned away", greeting(), "");
+        Fakes.expect("a fifth from the same address is turned away", greeting("127.0.0.2"), "");
+        Fakes.expect("while the vote sites still get through", greeting().startsWith("VOTIFIER 2 "), true);
+        Thread.sleep(200);
+        for (int i = 0; i < 28; i++) {
+            idle.add(idleFrom("127.0.0." + (3 + i / 4)));
+        }
+        Fakes.expect("and the 33rd is turned away wherever it comes from", greeting(), "");
         long start = System.nanoTime();
         Thread drip = Thread.ofVirtual().start(() -> {
             try {
@@ -131,8 +136,18 @@ public final class VoteReceiverCheck {
         }, LoggerFactory.getLogger("test"));
     }
 
+    private static Socket idleFrom(String address) throws IOException {
+        Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), port, InetAddress.getByName(address), 0);
+        socket.getInputStream().read();
+        return socket;
+    }
+
     private static String greeting() throws IOException {
-        try (Socket socket = new Socket("127.0.0.1", port)) {
+        return greeting("127.0.0.1");
+    }
+
+    private static String greeting(String address) throws IOException {
+        try (Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), port, InetAddress.getByName(address), 0)) {
             socket.setSoTimeout(5000);
             return line(socket);
         } catch (java.net.SocketException e) {

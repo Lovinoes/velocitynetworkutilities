@@ -25,10 +25,6 @@ public final class PlayerCacheAPI {
         return instance;
     }
 
-    public CompletableFuture<Optional<PlayerRecord>> findByUuid(UUID uuid) {
-        return dao.findByUuid(uuid);
-    }
-
     public CompletableFuture<Optional<PlayerRecord>> findByUsername(String username) {
         return dao.findByUsername(username).thenCompose(record -> {
             if (record.isPresent()) {

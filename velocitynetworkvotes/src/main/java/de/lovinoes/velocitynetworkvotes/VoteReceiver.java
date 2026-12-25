@@ -12,6 +12,7 @@ import java.io.EOFException;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -20,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
 /**
@@ -37,6 +40,8 @@ public final class VoteReceiver {
     }
 
     private static final int MAX_CONNECTIONS = 32;
+    /** So that one address cannot take every place and keep the vote sites out. */
+    private static final int MAX_PER_ADDRESS = 4;
     private static final int TIMEOUT_MILLIS = 5000;
     private static final short V2_MAGIC = 0x733A;
     private static final int V2_MAX_LENGTH = 1024;
@@ -48,6 +53,7 @@ public final class VoteReceiver {
     private final Handler handler;
     private final Logger logger;
     private final Semaphore connections = new Semaphore(MAX_CONNECTIONS);
+    private final Map<InetAddress, Integer> perAddress = new ConcurrentHashMap<>();
     private volatile ServerSocket server;
     private volatile long lastWarning;
 
@@ -87,7 +93,8 @@ public final class VoteReceiver {
         while (!socket.isClosed()) {
             try {
                 Socket client = socket.accept();
-                if (!connections.tryAcquire()) {
+                InetAddress address = client.getInetAddress();
+                if (!enter(address)) {
                     client.close();
                     continue;
                 }
@@ -97,7 +104,7 @@ public final class VoteReceiver {
                     } catch (IOException e) {
                         // Gone in the middle of it. A site that still has a vote comes back.
                     } finally {
-                        connections.release();
+                        leave(address);
                     }
                 });
             } catch (IOException e) {
@@ -106,6 +113,22 @@ public final class VoteReceiver {
                 }
             }
         }
+    }
+
+    private boolean enter(InetAddress address) {
+        if (!connections.tryAcquire()) {
+            return false;
+        }
+        if (perAddress.merge(address, 1, Integer::sum) > MAX_PER_ADDRESS) {
+            leave(address);
+            return false;
+        }
+        return true;
+    }
+
+    private void leave(InetAddress address) {
+        perAddress.computeIfPresent(address, (key, open) -> open > 1 ? open - 1 : null);
+        connections.release();
     }
 
     private void serve(Socket client) throws IOException {

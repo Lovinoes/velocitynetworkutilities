@@ -2,6 +2,7 @@ package de.lovinoes.networkutilitiescommon.database;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.pool.HikariPool;
 import de.lovinoes.networkutilitiescommon.config.DatabaseType;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
 
@@ -20,6 +21,8 @@ import java.util.function.Function;
 public final class DatabaseManager implements AutoCloseable {
 
     private static final System.Logger LOGGER = System.getLogger(DatabaseManager.class.getName());
+
+    private static final long START_WAIT_MILLIS = 60_000;
 
     private final DatabaseType type;
     private final HikariDataSource dataSource;
@@ -86,7 +89,15 @@ public final class DatabaseManager implements AutoCloseable {
             }
         }
 
-        return new HikariDataSource(hikariConfig);
+        try {
+            return new HikariDataSource(hikariConfig);
+        } catch (HikariPool.PoolInitializationException e) {
+            // After a reboot the proxy may well be up before its database.
+            LOGGER.log(Level.WARNING, "The database does not answer yet, trying for another " + START_WAIT_MILLIS / 1000
+                    + " seconds: " + e.getMessage());
+            hikariConfig.setInitializationFailTimeout(START_WAIT_MILLIS);
+            return new HikariDataSource(hikariConfig);
+        }
     }
 
     private static void server(HikariConfig hikariConfig, YamlConfig config, String configRoot, String driver,

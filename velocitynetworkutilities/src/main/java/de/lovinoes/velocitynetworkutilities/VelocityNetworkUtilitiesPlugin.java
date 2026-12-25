@@ -41,6 +41,7 @@ public final class VelocityNetworkUtilitiesPlugin {
     private DatabaseManager databaseManager;
     private OldDatabase oldDatabase;
     private NetworkMessagingProvider messagingProvider;
+    private boolean started;
 
     @Inject
     public VelocityNetworkUtilitiesPlugin(ProxyServer proxyServer, Logger logger, @DataDirectory Path dataDirectory) {
@@ -76,12 +77,14 @@ public final class VelocityNetworkUtilitiesPlugin {
         new VelocityNetworkAPI(databaseManager, messagingProvider, ServerRules.read(config, proxyServer, logger));
         proxyServer.getEventManager().register(this, new BackendCommands());
 
+        started = true;
         logger.info("VelocityNetworkUtilities core initialized.");
     }
 
     /**
      * Last of all startup handlers, so every plugin has created its tables and with that copied
-     * them. With a move that did not work the proxy stops: everybody who was banned could join.
+     * them. When this plugin did not start, or a move did not work, the proxy stops: every other
+     * plugin needs this one, and everybody who was banned could join.
      */
     @Subscribe(priority = Short.MIN_VALUE)
     public void onEverythingInitialized(ProxyInitializeEvent event) {
@@ -91,6 +94,12 @@ public final class VelocityNetworkUtilitiesPlugin {
             logger.error("The move to the new database did not complete, see above. Stopping, because without "
                     + "the old data no ban would be in force. Fix the cause and start again, or delete {} to "
                     + "start with an empty database.", OldDatabase.FILE);
+            proxyServer.shutdown();
+            return;
+        }
+        if (!started) {
+            logger.error("VelocityNetworkUtilities could not start, see above. Stopping, because without it no ban, "
+                    + "mute or vanish would be in force. Fix the cause and start again.");
             proxyServer.shutdown();
             return;
         }

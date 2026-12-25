@@ -78,10 +78,6 @@ public final class PlaceholderResolver {
         }
     }
 
-    public boolean isAvailable() {
-        return bridge != null;
-    }
-
     /** True only when resolving is both possible and actually necessary for this text. */
     public boolean needsResolving(String text) {
         return bridge != null && TOKEN.matcher(text).find();

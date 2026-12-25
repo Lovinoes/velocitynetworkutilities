@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * In-proxy pub/sub bus. All 5 network utility modules share one Velocity JVM, so publishing
+ * In-proxy pub/sub bus. All network utility modules share one Velocity JVM, so publishing
  * here is a same-process dispatch scoped to the velocity:network_utils channel name.
  */
 public final class PluginMessagingProvider implements NetworkMessagingProvider {
