@@ -159,14 +159,6 @@ public final class Messages {
         return consoleName;
     }
 
-    public String permanentWord() {
-        return permanentWord;
-    }
-
-    public DateTimeFormatter dateFormatter() {
-        return dateFormatter;
-    }
-
     private static String nullSafe(String value) {
         return value == null ? "" : value;
     }

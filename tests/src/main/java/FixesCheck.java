@@ -198,8 +198,6 @@ public final class FixesCheck {
         ChatChannel global = manager.byKey("global").orElseThrow();
         Fakes.expect("triggers are text, lower case, without a slash, one word each",
                 global.commandTriggers(), List.of("g", "global", "7"));
-        Fakes.expect("a trigger finds its channel whatever its case",
-                manager.byCommandTrigger("GLOBAL").map(ChatChannel::key).orElse(""), "GLOBAL");
         Fakes.expect("the default channel is found despite stray spaces and case",
                 manager.activeChannel(UUID.randomUUID()).key(), "GLOBAL");
 

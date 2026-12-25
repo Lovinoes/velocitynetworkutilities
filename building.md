@@ -10,14 +10,29 @@ The finished plugins are placed in `deploy/`:
 
 | Jar | Install on |
 |---|---|
-| `VelocityNetworkUtilities-1.0.0-all.jar` | Proxy |
-| `PlayerUUIDCacheVelocity-1.0.0-all.jar` | Proxy |
-| `VelocityNetworkChat-1.0.0-all.jar` | Proxy |
-| `VelocityNetworkVanish-1.0.0-all.jar` | Proxy |
-| `VelocityNetworkModeration-1.0.0-all.jar` | Proxy |
-| `VelocityNetworkPlayerInfo-1.0.0-all.jar` | Proxy |
-| `PaperNetworkChat-1.0.0-all.jar` | Every Paper backend |
-| `PaperNetworkVanish-1.0.0-all.jar` | Every Paper backend |
+| `VelocityNetworkUtilities-<version>-all.jar` | Proxy |
+| `PlayerUUIDCacheVelocity-<version>-all.jar` | Proxy |
+| `VelocityNetworkChat-<version>-all.jar` | Proxy |
+| `VelocityNetworkVanish-<version>-all.jar` | Proxy |
+| `VelocityNetworkModeration-<version>-all.jar` | Proxy |
+| `VelocityNetworkPlayerInfo-<version>-all.jar` | Proxy |
+| `VelocityNetworkVotes-<version>-all.jar` | Proxy |
+| `PaperNetworkChat-<version>-all.jar` | Every Paper backend |
+| `PaperNetworkVanish-<version>-all.jar` | Every Paper backend |
+| `PaperNetworkVotes-<version>-all.jar` | Every Paper backend |
+
+The version is the Minecraft version and the build number, or `dev` for a build on your own PC.
+
+## Tests
+
+Every build also runs the checks in `tests/`, on SQLite. To run them on real servers as well, which CI always does, start Docker and then:
+
+```bash
+docker compose -f tests/docker-compose.yml up -d --wait
+TEST_SERVERS=all ./gradlew build
+```
+
+`./gradlew :tests:checks -Ponly=Vote` runs only the checks with that in their name.
 
 ## Velocity-CTD
 
@@ -29,7 +44,7 @@ The `-Pctd` flag builds against the [Velocity-CTD](https://github.com/GemstoneGG
 
 ## Versions
 
-All versions are set in `gradle.properties`:
+The versions that change with Minecraft are set in `gradle.properties`:
 
 | Property | Description |
 |---|---|
@@ -38,7 +53,7 @@ All versions are set in `gradle.properties`:
 | `velocityApiVersion` | Velocity API |
 | `ctdApiVersion` | Velocity-CTD API, used with `-Pctd` |
 
-To update to a new Minecraft version, create a branch named after it (for example `26.4`) and change these values.
+How to update to a new Minecraft version is described in [updating.md](updating.md).
 
 ## Releases
 

@@ -160,12 +160,6 @@ public final class ChannelManager {
         return Optional.ofNullable(channels.get(key.toUpperCase(Locale.ROOT)));
     }
 
-    public Optional<ChatChannel> byCommandTrigger(String label) {
-        return channels.values().stream()
-                .filter(channel -> channel.commandTriggers().contains(label.toLowerCase(Locale.ROOT)))
-                .findFirst();
-    }
-
     /**
      * The channel a message's prefix routes it into, among only the channels the sender may
      * write in. For anyone else the prefix is not a trigger at all, just the first character of

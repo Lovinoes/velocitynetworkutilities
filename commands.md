@@ -50,6 +50,23 @@ Bans and mutes that are still in force are never deleted from a history. Lift th
 |---|---|---|---|
 | `/pinfo [player]` | `/playerinfo`, `/seen`, `/ui`, `/userinfo` | `velocitynetworkplayerinfo.use` | Show first login, last login and status |
 
+## Votes
+
+| Command | Aliases | Permission | Description |
+|---|---|---|---|
+| `/vote` | `/votes` | None | Show the vote links, your votes and the vote party |
+| `/vote top` | | None | Show who voted most this month |
+| `/vote test <player>` | | `velocitynetworkvotes.test` | Send a test vote, with real rewards |
+
+These placeholders work on every backend that has PaperNetworkVotes and PlaceholderAPI:
+
+| Placeholder | Value |
+|---|---|
+| `%networkvotes_total%`, `%networkvotes_month%` | The player's votes, ever and this month |
+| `%networkvotes_streak%` | The player's days in a row |
+| `%networkvotes_party_votes%`, `%networkvotes_party_goal%`, `%networkvotes_party_left%` | Votes so far, needed and missing for the vote party |
+| `%networkvotes_top_1_name%`, `%networkvotes_top_1_votes%` | This month's best, places 1 to 10 |
+
 ## Other permissions
 
 | Permission | Description |

@@ -108,12 +108,6 @@ player-actions:
       command: "/ban <player> "
       permission: "velocitynetworkmoderation.ban"
 
-# [item], [inv] and [pos]: typing one in any chat, /msg and /r included, shows what you are
-# holding, carrying or standing on, with the details on hover. What they look like is in the
-# language file; what they do is here.
-#
-# The data comes from PaperNetworkChat on the sender's backend, so a message containing one costs
-# a round trip to it. A message without one costs nothing.
 # Keeps players from flooding chat. A refused message is not sent at all and the player is told
 # why; it does not count as their last message, so hammering enter does not make the wait longer.
 anti-spam:
@@ -132,6 +126,12 @@ anti-spam:
   # Players holding this are never held back. "" gives nobody a way around it.
   bypass-permission: "velocitynetworkchat.antispam.bypass"
 
+# [item], [inv] and [pos]: typing one in any chat, /msg and /r included, shows what you are
+# holding, carrying or standing on, with the details on hover. What they look like is in the
+# language file; what they do is here.
+#
+# The data comes from PaperNetworkChat on the sender's backend, so a message containing one costs
+# a round trip to it. A message without one costs nothing.
 showcase:
   enabled: true
 
