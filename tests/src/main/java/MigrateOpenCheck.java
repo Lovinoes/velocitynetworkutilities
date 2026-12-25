@@ -82,7 +82,10 @@ public final class MigrateOpenCheck {
         closedIsUnchanged(root.resolve("d"));
         nestedOpenPath(root.resolve("e"));
         shippedFiles(root.resolve("f"));
+        pinned(root.resolve("g"));
 
+        failures += Fakes.failures;
+        Fakes.failures = 0;
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " FAILED");
         if (failures > 0) {
             throw new AssertionError(failures + " failed");
@@ -219,6 +222,36 @@ public final class MigrateOpenCheck {
         expect("their button is kept", actions.containsKey("report"), true);
         expect("the button they deleted stays deleted", actions.containsKey("ban"), false);
         expect("its parent is not open: a stray option there is removed", result.removed(), List.of("actions-root.stray"));
+    }
+
+    /**
+     * The new default database must never reach an install that already has one: an operator who
+     * left "type: MARIADB" as shipped would start with an empty PostgreSQL and no bans.
+     */
+    private static void pinned(Path dir) throws Exception {
+        System.out.println("== pinned options");
+        Files.createDirectories(dir);
+        // The core config as first published, started once, which records it as the baseline.
+        String old = Files.readString(Path.of("tests/old-configs/velocitynetworkutilities.yml")).replace("\r\n", "\n");
+        Files.writeString(dir.resolve("config.yml"), old);
+        migrate(dir.resolve("config.yml"), old, Set.of());
+        ClassLoader loader = new URLClassLoader(
+                new URL[] {Path.of("velocitynetworkutilities/src/main/resources").toUri().toURL()}, null);
+
+        for (int start = 1; start <= 2; start++) {
+            YamlConfig config = YamlConfig.load(dir, "config.yml", "config.yml", loader, Set.of(),
+                    Set.of("database", "messaging"));
+            Fakes.expect("start " + start + ": still on MariaDB", config.getString("database.type", ""), "MARIADB");
+            Fakes.expect("start " + start + ": still on its port", config.getInt("database.port", 0), 3306);
+            Fakes.expect("start " + start + ": still the same messaging", config.getString("messaging.provider", ""),
+                    "PLUGIN_MESSAGING");
+        }
+
+        Path fresh = dir.resolve("fresh");
+        YamlConfig config = YamlConfig.load(fresh, "config.yml", "config.yml", loader, Set.of(),
+                Set.of("database", "messaging"));
+        Fakes.expect("a new install gets PostgreSQL", config.getString("database.type", ""), "POSTGRESQL");
+        Fakes.expect("and Valkey", config.getString("messaging.provider", ""), "VALKEY");
     }
 
     /** The real files, through the same calls the plugins make. */

@@ -1,5 +1,6 @@
 package de.lovinoes.velocitynetworkmoderation.command;
 
+import checks.TestDatabase;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
@@ -25,7 +26,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -107,12 +107,7 @@ public final class HistoryCheck {
     private static void commandFlow(Path dir, ClassLoader none) throws Exception {
         System.out.println("== commands");
         Messages messages = messages(dir, none, "en-us");
-        Files.deleteIfExists(dir.resolve("history-flow.db"));
-        Files.writeString(dir.resolve("db.yml"), "database:\n  type: SQLITE\n  file: history-flow.db\n",
-                StandardCharsets.UTF_8);
-        YamlConfig dbConfig = YamlConfig.load(dir, "db.yml", none);
-
-        try (DatabaseManager database = new DatabaseManager(dbConfig, dir)) {
+        try (DatabaseManager database = TestDatabase.open(dir)) {
             PunishmentDao dao = new PunishmentDao(database, "network_punishments", "network_player_addresses");
             ProxyServer proxy = proxy();
             PunishmentManager manager = new PunishmentManager(proxy, dao, messages, "exempt", System.getLogger("t"));

@@ -1,10 +1,9 @@
-import de.lovinoes.networkutilitiescommon.config.YamlConfig;
+import checks.TestDatabase;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 import de.lovinoes.velocitynetworkmoderation.punishment.Punishment;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentDao;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentType;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -23,12 +22,7 @@ public final class DaoCheck {
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
         Files.createDirectories(dir);
-        Files.deleteIfExists(dir.resolve("moderation.db"));
-        Files.writeString(dir.resolve("config.yml"),
-                "database:\n  type: SQLITE\n  file: moderation.db\n", StandardCharsets.UTF_8);
-
-        YamlConfig config = YamlConfig.load(dir, "config.yml", new java.net.URLClassLoader(new java.net.URL[0], null));
-        try (DatabaseManager database = new DatabaseManager(config, dir)) {
+        try (DatabaseManager database = TestDatabase.open(dir)) {
             // Constructing it twice proves CREATE TABLE IF NOT EXISTS and the indexes are
             // re-runnable, which is what every restart does.
             new PunishmentDao(database, "network_punishments", "network_player_addresses");

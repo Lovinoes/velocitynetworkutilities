@@ -46,7 +46,7 @@ public final class VaultCacheDao {
     public CompletableFuture<Void> upsert(UUID uuid, String username, String primaryGroup, String prefix, String suffix) {
         return databaseManager.executeVoid(connection -> {
             String upsert = switch (databaseManager.type()) {
-                case SQLITE -> "INSERT INTO " + table + " (uuid, username, primary_group, prefix, suffix, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
+                case POSTGRESQL, SQLITE -> "INSERT INTO " + table + " (uuid, username, primary_group, prefix, suffix, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
                         "ON CONFLICT(uuid) DO UPDATE SET username = excluded.username, primary_group = excluded.primary_group, " +
                         "prefix = excluded.prefix, suffix = excluded.suffix, updated_at = excluded.updated_at";
                 case MARIADB, MYSQL -> "INSERT INTO " + table + " (uuid, username, primary_group, prefix, suffix, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +

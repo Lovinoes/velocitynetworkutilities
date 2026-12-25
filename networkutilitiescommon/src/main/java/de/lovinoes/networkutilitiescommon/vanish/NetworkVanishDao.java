@@ -30,19 +30,20 @@ public final class NetworkVanishDao {
 
     private void createSchema() {
         databaseManager.executeVoid(connection -> {
-            String ddl = "CREATE TABLE IF NOT EXISTS " + table + " (uuid VARCHAR(36) PRIMARY KEY, vanished BOOLEAN NOT NULL DEFAULT 0)";
+            String ddl = "CREATE TABLE IF NOT EXISTS " + table + " (uuid VARCHAR(36) PRIMARY KEY, vanished BOOLEAN NOT NULL DEFAULT FALSE)";
             try (Statement statement = connection.createStatement()) {
                 statement.executeUpdate(ddl);
             } catch (SQLException e) {
                 throw new RuntimeException(e);
             }
         }).join();
+        databaseManager.copyFromOldDatabase(table);
     }
 
     public CompletableFuture<Set<UUID>> loadVanishedPlayers() {
         return databaseManager.execute(connection -> {
             Set<UUID> vanished = new HashSet<>();
-            String sql = "SELECT uuid FROM " + table + " WHERE vanished = 1";
+            String sql = "SELECT uuid FROM " + table + " WHERE vanished = TRUE";
             try (Statement statement = connection.createStatement(); ResultSet resultSet = statement.executeQuery(sql)) {
                 while (resultSet.next()) {
                     try {
@@ -87,7 +88,7 @@ public final class NetworkVanishDao {
     public CompletableFuture<Void> setVanished(UUID uuid, BooleanSupplier current) {
         return databaseManager.executeVoid(connection -> {
             String upsert = switch (databaseManager.type()) {
-                case SQLITE -> "INSERT INTO " + table + " (uuid, vanished) VALUES (?, ?) " +
+                case POSTGRESQL, SQLITE -> "INSERT INTO " + table + " (uuid, vanished) VALUES (?, ?) " +
                         "ON CONFLICT(uuid) DO UPDATE SET vanished = excluded.vanished";
                 case MARIADB, MYSQL -> "INSERT INTO " + table + " (uuid, vanished) VALUES (?, ?) " +
                         "ON DUPLICATE KEY UPDATE vanished = VALUES(vanished)";

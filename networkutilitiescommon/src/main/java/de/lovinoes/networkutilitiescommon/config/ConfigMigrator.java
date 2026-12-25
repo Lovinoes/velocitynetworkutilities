@@ -103,6 +103,17 @@ public final class ConfigMigrator {
      *                     still follow the defaults.
      */
     public static Result migrate(Path target, InputStream defaults, Set<String> openSections) throws IOException {
+        return migrate(target, defaults, openSections, Set.of());
+    }
+
+    /**
+     * @param pinned dotted paths, sections included, where a value is never moved on to a new
+     *               default, even one the operator never touched. For options such as the database
+     *               type: a better default for new installs would, on an existing one, quietly
+     *               switch it to an empty database.
+     */
+    public static Result migrate(Path target, InputStream defaults, Set<String> openSections, Set<String> pinned)
+            throws IOException {
         // Read the defaults once and keep the bytes: they are parsed now and, if this succeeds,
         // written back out as the baseline for next time.
         byte[] defaultBytes = defaults.readAllBytes();
@@ -151,7 +162,7 @@ public final class ConfigMigrator {
         List<String> updated = new ArrayList<>();
         merge(defaultMapping, userMapping,
                 baselineRoot instanceof MappingNode baselineMapping ? baselineMapping : null,
-                "", openSections, false, added, removed, updated);
+                "", openSections, false, pinned, added, removed, updated);
 
         if (added.isEmpty() && removed.isEmpty() && updated.isEmpty()) {
             // Still record the defaults, so the first run after this was added establishes the
@@ -180,7 +191,7 @@ public final class ConfigMigrator {
      * @param open whether this mapping is, or lies inside, an open section
      */
     private static void merge(MappingNode defaults, MappingNode user, MappingNode baseline, String prefix,
-                               Set<String> openSections, boolean open,
+                               Set<String> openSections, boolean open, Set<String> pinned,
                                List<String> added, List<String> removed, List<String> updated) {
         Map<String, NodeTuple> userByKey = new LinkedHashMap<>();
         for (NodeTuple tuple : user.getValue()) {
@@ -240,7 +251,7 @@ public final class ConfigMigrator {
                                     ? child
                                     : null;
                     merge(defaultChild, userChild, baselineChild, path(prefix, key),
-                            openSections, open || openSections.contains(path(prefix, key)),
+                            openSections, open || openSections.contains(path(prefix, key)), pinned,
                             added, removed, updated);
                 } else if (open) {
                     // Inside an open section the operator's entry is theirs, whatever its shape.
@@ -257,7 +268,7 @@ public final class ConfigMigrator {
                     added.add(path(prefix, key));
                     continue;
                 }
-            } else if (baselineTuple != null
+            } else if (baselineTuple != null && !isPinned(path(prefix, key), pinned)
                     && sameValue(userTuple.getValueNode(), baselineTuple.getValueNode())
                     && !sameValue(defaultTuple.getValueNode(), baselineTuple.getValueNode())) {
                 // The operator still has exactly what the last version shipped, and this
@@ -287,6 +298,10 @@ public final class ConfigMigrator {
         }
 
         user.setValue(merged);
+    }
+
+    private static boolean isPinned(String path, Set<String> pinned) {
+        return pinned.stream().anyMatch(pin -> path.equals(pin) || path.startsWith(pin + "."));
     }
 
     /**

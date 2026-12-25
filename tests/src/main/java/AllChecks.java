@@ -1,3 +1,6 @@
+import checks.TestDatabase;
+import de.lovinoes.networkutilitiescommon.config.DatabaseType;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.PrintStream;
@@ -15,7 +18,8 @@ import java.util.stream.Stream;
  * Runs every *Check program one after another and fails if any of them does.
  *
  * Each gets an empty folder of its own as first argument and the oldest published configs, for
- * upgrade checks, as second. A new check only has to end in "Check", have a main method and
+ * upgrade checks, as second. One that opens a TestDatabase runs again on every database server
+ * from docker-compose.yml when TEST_SERVERS is set. A new check only has to end in "Check", have a main method and
  * throw when something is wrong.
  */
 public final class AllChecks {
@@ -38,34 +42,48 @@ public final class AllChecks {
             if (!name.contains(only)) {
                 continue;
             }
-            String simple = name.substring(name.lastIndexOf('.') + 1);
-            Path dir = Files.createDirectories(work.resolve(simple));
-            output.reset();
-            long start = System.nanoTime();
-            Throwable failure = null;
-            try {
-                Class.forName(name).getMethod("main", String[].class)
-                        .invoke(null, (Object) new String[] {dir.toString(), "tests/old-configs"});
-            } catch (InvocationTargetException e) {
-                failure = e.getCause();
-            } catch (ReflectiveOperationException e) {
-                failure = e;
-            }
-            long millis = (System.nanoTime() - start) / 1_000_000;
-            if (failure == null) {
-                passed++;
-                console.println("ok    " + simple + " (" + millis + " ms)");
-            } else {
-                failed.add(simple);
-                console.println("FAIL  " + simple + " (" + millis + " ms)");
-                console.println(output.toString(StandardCharsets.UTF_8));
-                failure.printStackTrace(console);
+            TestDatabase.type = DatabaseType.SQLITE;
+            TestDatabase.used = false;
+            passed += run(name, work, output, console, failed) ? 1 : 0;
+            if (TestDatabase.used) {
+                for (DatabaseType server : TestDatabase.servers()) {
+                    TestDatabase.type = server;
+                    passed += run(name, work, output, console, failed) ? 1 : 0;
+                }
             }
         }
 
         console.println(passed + " passed, " + failed.size() + " failed" + (failed.isEmpty() ? "" : ": " + failed));
         // Explicitly, since a check may leave a database pool or a timer running.
         System.exit(failed.isEmpty() && passed > 0 ? 0 : 1);
+    }
+
+    private static boolean run(String name, Path work, ByteArrayOutputStream output, PrintStream console,
+                               List<String> failed) throws Exception {
+        String title = name.substring(name.lastIndexOf('.') + 1)
+                + (TestDatabase.type == DatabaseType.SQLITE ? "" : " on " + TestDatabase.type);
+        Path dir = Files.createDirectories(work.resolve(title.replace(' ', '-')));
+        output.reset();
+        long start = System.nanoTime();
+        Throwable failure = null;
+        try {
+            Class.forName(name).getMethod("main", String[].class)
+                    .invoke(null, (Object) new String[] {dir.toString(), "tests/old-configs"});
+        } catch (InvocationTargetException e) {
+            failure = e.getCause();
+        } catch (ReflectiveOperationException e) {
+            failure = e;
+        }
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        if (failure == null) {
+            console.println("ok    " + title + " (" + millis + " ms)");
+            return true;
+        }
+        failed.add(title);
+        console.println("FAIL  " + title + " (" + millis + " ms)");
+        console.println(output.toString(StandardCharsets.UTF_8));
+        failure.printStackTrace(console);
+        return false;
     }
 
     /** Every *Check class next to this one, wherever the build put them. */

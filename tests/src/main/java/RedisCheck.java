@@ -57,6 +57,7 @@ public final class RedisCheck {
             waitFor(heard, 1);
             expect("a published message comes back out of the subscription", heard,
                     List.of("vanish:update=id|true|Lovinoes"));
+            Thread.sleep(100);
             expect("published under the prefix", redis.published, List.of("vnu.vanish:update"));
             expect("only to listeners of that topic", heardElsewhere, List.of());
 
@@ -95,6 +96,30 @@ public final class RedisCheck {
         expect("stopping with Redis down does not throw", stops(down), true);
         expect("stopping twice does not throw either", stops(down), true);
 
+        // Down at first, then up: it connects by itself, and what is sent then arrives.
+        RedisMessagingProvider late = new RedisMessagingProvider(config(dir, none, "late.yml", deadPort), "messaging.redis");
+        List<String> heardLate = new CopyOnWriteArrayList<>();
+        late.subscribe("vanish:update", (topic, payload) -> heardLate.add(new String(payload, StandardCharsets.UTF_8)));
+        late.start();
+        Thread.sleep(500);
+        long start = System.currentTimeMillis();
+        for (int i = 0; i < 1000; i++) {
+            late.publish("vanish:update", "lost".getBytes(StandardCharsets.UTF_8));
+        }
+        expect("1000 messages with it down cost no time", System.currentTimeMillis() - start < 500, true);
+        try (FakeRedis redis = new FakeRedis(deadPort)) {
+            expect("it connects once it is there", redis.subscribed.await(15, TimeUnit.SECONDS), true);
+            Thread.sleep(200);
+            late.publish("vanish:update", "now".getBytes(StandardCharsets.UTF_8));
+            waitFor(heardLate, 1);
+            expect("and delivers", heardLate, List.of("now"));
+            expect("stopping it is fine", stops(late), true);
+        }
+
+        if (checks.TestDatabase.isUp("VALKEY")) {
+            real(dir, none);
+        }
+
         RedisMessagingProvider neverStarted = new RedisMessagingProvider(config(dir, none, "idle.yml", deadPort),
                 "messaging.redis");
         expect("stopping one that was never started does not throw", stops(neverStarted), true);
@@ -103,6 +128,25 @@ public final class RedisCheck {
         if (failures > 0) {
             throw new AssertionError(failures + " failed");
         }
+    }
+
+    /** Two proxies on a real Valkey. */
+    private static void real(Path dir, ClassLoader none) throws Exception {
+        RedisMessagingProvider one = new RedisMessagingProvider(config(dir, none, "real.yml", 16379), "messaging.redis");
+        RedisMessagingProvider two = new RedisMessagingProvider(config(dir, none, "real.yml", 16379), "messaging.redis");
+        List<String> heard = new CopyOnWriteArrayList<>();
+        two.subscribe("moderation:mute", (topic, payload) -> heard.add(new String(payload, StandardCharsets.UTF_8)));
+        one.start();
+        two.start();
+        Thread.sleep(1000);
+        for (int i = 0; i < 1000; i++) {
+            one.publish("moderation:mute", ("m" + i).getBytes(StandardCharsets.UTF_8));
+        }
+        waitFor(heard, 1000);
+        expect("a real Valkey delivers every message", heard.size(), 1000);
+        expect("in order", heard.equals(java.util.stream.IntStream.range(0, 1000).mapToObj(i -> "m" + i).toList()), true);
+        expect("one stops", stops(one), true);
+        expect("two stops", stops(two), true);
     }
 
     private static boolean stops(RedisMessagingProvider provider) {
@@ -140,7 +184,7 @@ public final class RedisCheck {
     /** Answers +OK to whatever it does not know, and relays PUBLISH to the pattern subscriber. */
     private static final class FakeRedis implements AutoCloseable {
 
-        final ServerSocket server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        final ServerSocket server;
         final CountDownLatch subscribed = new CountDownLatch(1);
         final CountDownLatch ended = new CountDownLatch(1);
         final List<String> published = new CopyOnWriteArrayList<>();
@@ -150,6 +194,11 @@ public final class RedisCheck {
         private final List<Socket> sockets = new CopyOnWriteArrayList<>();
 
         FakeRedis() throws IOException {
+            this(0);
+        }
+
+        FakeRedis(int port) throws IOException {
+            server = new ServerSocket(port, 50, InetAddress.getLoopbackAddress());
             Thread acceptor = new Thread(() -> {
                 while (!server.isClosed()) {
                     try {

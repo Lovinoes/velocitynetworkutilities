@@ -1,14 +1,20 @@
 # VelocityNetworkUtilities core configuration.
 # This module hosts the shared HikariCP pool and messaging transport used by every other module.
 
+# To move to another database, for example from MariaDB to PostgreSQL:
+#   1. Stop the proxy. Copy this file to old-database.yml in this folder and leave it as it is.
+#   2. Set the new database here. It has to exist and be empty.
+#   3. Start the proxy. It copies everything before anyone can join, and stops if something goes
+#      wrong. The old database is only read, never changed.
 database:
-  type: MARIADB # MARIADB | MYSQL | SQLITE
+  type: POSTGRESQL # POSTGRESQL | MARIADB | MYSQL | SQLITE
   host: 127.0.0.1
-  port: 3306
+  port: 5432 # 3306 for MariaDB and MySQL
   name: velocity_network
-  username: root
+  username: velocity
   password: changeme
-  parameters: "useSSL=false&autoReconnect=true&characterEncoding=utf8"
+  # Added to the connection address, such as "sslmode=require". Usually empty.
+  parameters: ""
   pool:
     maximum-pool-size: 10
     minimum-idle: 2
@@ -19,8 +25,10 @@ database:
   sqlite:
     file: data.db
 
+# Keeps several proxies in step, so a mute or vanish on one is known on the others. Everything on
+# this proxy works without it. With only one proxy, PLUGIN_MESSAGING needs no extra server.
 messaging:
-  provider: PLUGIN_MESSAGING # PLUGIN_MESSAGING | REDIS
+  provider: VALKEY # VALKEY | PLUGIN_MESSAGING. REDIS works too and means the same as VALKEY.
   redis:
     host: 127.0.0.1
     port: 6379

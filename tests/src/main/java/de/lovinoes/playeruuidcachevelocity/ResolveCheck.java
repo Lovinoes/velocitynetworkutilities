@@ -1,9 +1,8 @@
 package de.lovinoes.playeruuidcachevelocity;
 
-import de.lovinoes.networkutilitiescommon.config.YamlConfig;
+import checks.TestDatabase;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -20,10 +19,7 @@ public final class ResolveCheck {
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
         Files.createDirectories(dir);
-        Files.deleteIfExists(dir.resolve("r.db"));
-        Files.writeString(dir.resolve("config.yml"), "database:\n  type: SQLITE\n  sqlite:\n    file: r.db\n",
-                StandardCharsets.UTF_8);
-        try (DatabaseManager db = new DatabaseManager(YamlConfig.load(dir, "config.yml", new java.net.URLClassLoader(new java.net.URL[0], null)), dir)) {
+        try (DatabaseManager db = TestDatabase.open(dir)) {
             PlayerCacheDao dao = new PlayerCacheDao(db, "uuid_cache");
             PlayerCacheAPI api = new PlayerCacheAPI(dao, new MojangLookupService(Executors.newCachedThreadPool(), 5000));
 

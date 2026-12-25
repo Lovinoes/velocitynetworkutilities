@@ -27,6 +27,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      TEST_SERVERS: all
     permissions:
       contents: write
     steps:
@@ -39,6 +41,10 @@ jobs:
 
       # Caches Gradle and checks that gradle-wrapper.jar is the genuine one before running it.
       - uses: gradle/actions/setup-gradle@v6
+
+      # PostgreSQL, MariaDB, MySQL and Valkey, which the checks in both builds below run against.
+      - name: Start the test servers
+        run: docker compose -f tests/docker-compose.yml up -d --wait
 
       # Most servers here run Velocity-CTD, whose API differs from Velocity's in places. Building
       # against it first fails the run if anything the plugins use is missing or changed there.

@@ -1,3 +1,4 @@
+import checks.TestDatabase;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
 import de.lovinoes.networkutilitiescommon.chat.ChatSettingsDao;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
@@ -29,7 +30,6 @@ import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import java.lang.reflect.Constructor;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -56,10 +56,8 @@ public final class FixesCheck {
         database(dir, none);
         reply(dir, none);
 
-        Files.deleteIfExists(dir.resolve("fixes.db"));
-        Files.writeString(dir.resolve("db.yml"), "database:\n  type: SQLITE\n  sqlite:\n    file: fixes.db\n",
-                StandardCharsets.UTF_8);
-        try (DatabaseManager database = new DatabaseManager(YamlConfig.load(dir, "db.yml", none), dir)) {
+        // One connection, so that the order of the writes below is certain.
+        try (DatabaseManager database = TestDatabase.open(dir, 1)) {
             new VelocityNetworkAPI(database, new PluginMessagingProvider(), null);
             storedState(database);
             moderation(dir, none, database);
@@ -313,7 +311,7 @@ public final class FixesCheck {
         // A row somebody edited by hand must not cost everybody else their vanish.
         database.executeVoid(connection -> {
             try (Statement statement = connection.createStatement()) {
-                statement.executeUpdate("INSERT INTO network_vanish_state (uuid, vanished) VALUES ('not-a-uuid', 1)");
+                statement.executeUpdate("INSERT INTO network_vanish_state (uuid, vanished) VALUES ('not-a-uuid', TRUE)");
             } catch (java.sql.SQLException e) {
                 throw new RuntimeException(e);
             }
@@ -398,17 +396,19 @@ public final class FixesCheck {
 
         // The index statement: created once, and the table set up again without complaint.
         new PunishmentDao(database, "network_punishments", "network_player_addresses");
-        int indexes = database.execute((Connection connection) -> {
-            try (Statement statement = connection.createStatement();
-                 ResultSet results = statement.executeQuery(
-                         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_network_punishments%'")) {
-                results.next();
-                return results.getInt(1);
+        long indexes = database.execute((Connection connection) -> {
+            java.util.Set<String> names = new java.util.HashSet<>();
+            try (ResultSet found = connection.getMetaData().getIndexInfo(connection.getCatalog(), null,
+                    "network_punishments", false, false)) {
+                while (found.next()) {
+                    names.add(String.valueOf(found.getString("INDEX_NAME")));
+                }
             } catch (java.sql.SQLException e) {
                 throw new RuntimeException(e);
             }
+            return names.stream().filter(name -> name.startsWith("idx_")).count();
         }).join();
-        Fakes.expect("both indexes exist after setting up twice", indexes, 2);
+        Fakes.expect("both indexes exist after setting up twice", indexes, 2L);
     }
 
     private static PunishCommand command(Fakes fakes, PunishmentManager manager, Messages messages,

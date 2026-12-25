@@ -46,6 +46,15 @@ public final class YamlConfig {
      */
     public static YamlConfig load(Path dataDirectory, String fileName, String resourcePath,
                                    ClassLoader resourceLoader, Set<String> openSections) {
+        return load(dataDirectory, fileName, resourcePath, resourceLoader, openSections, Set.of());
+    }
+
+    /**
+     * @param pinned options whose new defaults only apply to a file created from now on, never to
+     *               an existing one. See {@link ConfigMigrator#migrate(Path, InputStream, Set, Set)}.
+     */
+    public static YamlConfig load(Path dataDirectory, String fileName, String resourcePath,
+                                   ClassLoader resourceLoader, Set<String> openSections, Set<String> pinned) {
         try {
             Files.createDirectories(dataDirectory);
             Path target = dataDirectory.resolve(fileName);
@@ -72,7 +81,7 @@ public final class YamlConfig {
             // A file just written from the jar is already current, so only an existing one is
             // worth reconciling against the shipped defaults.
             if (!created) {
-                migrate(target, resourcePath, resourceLoader, openSections);
+                migrate(target, resourcePath, resourceLoader, openSections, pinned);
             }
 
             try (InputStream in = Files.newInputStream(target)) {
@@ -103,12 +112,12 @@ public final class YamlConfig {
      * perfectly loadable, so a problem here is logged and the original is used as-is.
      */
     private static void migrate(Path target, String fileName, ClassLoader resourceLoader,
-                                Set<String> openSections) {
+                                Set<String> openSections, Set<String> pinned) {
         try (InputStream defaults = resourceLoader.getResourceAsStream(fileName)) {
             if (defaults == null) {
                 return;
             }
-            ConfigMigrator.Result result = ConfigMigrator.migrate(target, defaults, openSections);
+            ConfigMigrator.Result result = ConfigMigrator.migrate(target, defaults, openSections, pinned);
             if (!result.changed()) {
                 return;
             }

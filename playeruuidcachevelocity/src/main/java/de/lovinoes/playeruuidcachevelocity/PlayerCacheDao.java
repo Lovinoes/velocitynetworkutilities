@@ -35,6 +35,7 @@ public final class PlayerCacheDao {
                 throw new RuntimeException(e);
             }
         }).join();
+        databaseManager.copyFromOldDatabase(table);
     }
 
     public CompletableFuture<Optional<PlayerRecord>> findByUuid(UUID uuid) {
@@ -79,7 +80,7 @@ public final class PlayerCacheDao {
     public CompletableFuture<Void> recordLogin(UUID uuid, String username, long timestamp) {
         return databaseManager.executeVoid(connection -> {
             String upsert = switch (databaseManager.type()) {
-                case SQLITE -> "INSERT INTO " + table + " (uuid, username, first_join, last_login, last_logout) VALUES (?, ?, ?, ?, 0) " +
+                case POSTGRESQL, SQLITE -> "INSERT INTO " + table + " (uuid, username, first_join, last_login, last_logout) VALUES (?, ?, ?, ?, 0) " +
                         "ON CONFLICT(uuid) DO UPDATE SET username = excluded.username, last_login = excluded.last_login";
                 case MARIADB, MYSQL -> "INSERT INTO " + table + " (uuid, username, first_join, last_login, last_logout) VALUES (?, ?, ?, ?, 0) " +
                         "ON DUPLICATE KEY UPDATE username = VALUES(username), last_login = VALUES(last_login)";

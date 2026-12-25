@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     api("com.zaxxer:HikariCP:7.1.0")
+    api("org.postgresql:postgresql:42.7.15")
     api("org.mariadb.jdbc:mariadb-java-client:3.5.11")
     api("org.xerial:sqlite-jdbc:3.55.0.0")
     api("redis.clients:jedis:8.1.0")

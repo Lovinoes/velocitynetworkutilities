@@ -1,10 +1,9 @@
-import de.lovinoes.networkutilitiescommon.config.YamlConfig;
+import checks.TestDatabase;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 import de.lovinoes.velocitynetworkmoderation.punishment.Punishment;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentDao;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentType;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -18,12 +17,7 @@ public final class RevokeCheck {
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
         Files.createDirectories(dir);
-        Files.deleteIfExists(dir.resolve("revoke.db"));
-        Files.writeString(dir.resolve("config.yml"), "database:\n  type: SQLITE\n  sqlite:\n    file: revoke.db\n",
-                StandardCharsets.UTF_8);
-        YamlConfig config = YamlConfig.load(dir, "config.yml", new java.net.URLClassLoader(new java.net.URL[0], null));
-
-        try (DatabaseManager database = new DatabaseManager(config, dir)) {
+        try (DatabaseManager database = TestDatabase.open(dir)) {
             PunishmentDao dao = new PunishmentDao(database, "network_punishments", "network_player_addresses");
             long now = System.currentTimeMillis();
             UUID victim = UUID.randomUUID();

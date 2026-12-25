@@ -40,6 +40,7 @@ public final class ChatSettingsDao {
                 throw new RuntimeException(e);
             }
         }).join();
+        databaseManager.copyFromOldDatabase(table);
     }
 
     /** UUIDs of everyone who has turned their mention sound off. */
@@ -75,7 +76,7 @@ public final class ChatSettingsDao {
             synchronized (writeLock) {
                 String sql = current.getAsBoolean()
                         ? switch (databaseManager.type()) {
-                            case SQLITE -> "INSERT INTO " + table + " (uuid) VALUES (?) ON CONFLICT(uuid) DO NOTHING";
+                            case POSTGRESQL, SQLITE -> "INSERT INTO " + table + " (uuid) VALUES (?) ON CONFLICT(uuid) DO NOTHING";
                             case MARIADB, MYSQL -> "INSERT IGNORE INTO " + table + " (uuid) VALUES (?)";
                         }
                         : "DELETE FROM " + table + " WHERE uuid = ?";

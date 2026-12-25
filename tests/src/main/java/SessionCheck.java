@@ -1,3 +1,4 @@
+import checks.TestDatabase;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.DisconnectEvent.LoginStatus;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
@@ -29,7 +30,6 @@ import de.lovinoes.velocitynetworkutilities.util.Sessions;
 import java.lang.reflect.Constructor;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -49,10 +49,7 @@ public final class SessionCheck {
 
         helper();
 
-        Files.deleteIfExists(dir.resolve("session.db"));
-        Files.writeString(dir.resolve("db.yml"), "database:\n  type: SQLITE\n  sqlite:\n    file: session.db\n",
-                StandardCharsets.UTF_8);
-        try (DatabaseManager database = new DatabaseManager(YamlConfig.load(dir, "db.yml", none), dir)) {
+        try (DatabaseManager database = TestDatabase.open(dir)) {
             new VelocityNetworkAPI(database, new PluginMessagingProvider(), null);
             mute(dir, none, database);
             lastSeen(database);

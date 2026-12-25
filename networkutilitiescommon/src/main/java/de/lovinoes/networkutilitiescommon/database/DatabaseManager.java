@@ -23,13 +23,14 @@ public final class DatabaseManager implements AutoCloseable {
     private final DatabaseType type;
     private final HikariDataSource dataSource;
     private final ExecutorService executor;
+    private OldDatabase oldDatabase;
 
     public DatabaseManager(YamlConfig config, Path dataDirectory) {
         this(config, dataDirectory, "database");
     }
 
     public DatabaseManager(YamlConfig config, Path dataDirectory, String configRoot) {
-        this.type = config.getEnum(configRoot + ".type", DatabaseType.MARIADB);
+        this.type = config.getEnum(configRoot + ".type", DatabaseType.POSTGRESQL);
         this.executor = Executors.newFixedThreadPool(
                 Math.max(2, config.getInt(configRoot + ".pool.maximum-pool-size", 10)),
                 runnable -> {
@@ -38,6 +39,21 @@ public final class DatabaseManager implements AutoCloseable {
                     return thread;
                 });
         this.dataSource = buildDataSource(config, dataDirectory, configRoot);
+    }
+
+    /** Copies from this database, one table at a time, as each table is created. See {@link OldDatabase}. */
+    public void copyFrom(OldDatabase oldDatabase) {
+        this.oldDatabase = oldDatabase;
+    }
+
+    /**
+     * Called by everything that owns a table, right after creating it, which is while the proxy
+     * starts and before anyone can join. Does nothing unless a move is under way.
+     */
+    public void copyFromOldDatabase(String table) {
+        if (oldDatabase != null) {
+            oldDatabase.copy(table, this);
+        }
     }
 
     private HikariDataSource buildDataSource(YamlConfig config, Path dataDirectory, String configRoot) {
@@ -56,19 +72,10 @@ public final class DatabaseManager implements AutoCloseable {
         hikariConfig.setMaxLifetime(config.getLong(configRoot + ".pool.max-lifetime-ms", 1800000));
 
         switch (type) {
-            case MARIADB, MYSQL -> {
-                // Only the MariaDB driver is bundled, and it talks to MySQL servers too. Asking
-                // for MySQL's own driver would fail with ClassNotFoundException and stop the plugin.
-                String host = config.getString(configRoot + ".host", "127.0.0.1");
-                int port = config.getInt(configRoot + ".port", 3306);
-                String name = config.getString(configRoot + ".name", "velocity_network");
-                String parameters = config.getString(configRoot + ".parameters", "");
-                hikariConfig.setDriverClassName("org.mariadb.jdbc.Driver");
-                hikariConfig.setJdbcUrl("jdbc:mariadb://" + host + ":" + port + "/" + name
-                        + (parameters.isBlank() ? "" : "?" + parameters));
-                hikariConfig.setUsername(config.getString(configRoot + ".username", "root"));
-                hikariConfig.setPassword(config.getString(configRoot + ".password", ""));
-            }
+            case POSTGRESQL -> server(hikariConfig, config, configRoot, "org.postgresql.Driver", "postgresql", 5432);
+            // Only the MariaDB driver is bundled, and it talks to MySQL servers too. Asking for
+            // MySQL's own driver would fail with ClassNotFoundException and stop the plugin.
+            case MARIADB, MYSQL -> server(hikariConfig, config, configRoot, "org.mariadb.jdbc.Driver", "mariadb", 3306);
             case SQLITE -> {
                 Path file = dataDirectory.resolve(config.getString(configRoot + ".sqlite.file", "data.db")).toAbsolutePath();
                 file.getParent().toFile().mkdirs();
@@ -79,6 +86,19 @@ public final class DatabaseManager implements AutoCloseable {
         }
 
         return new HikariDataSource(hikariConfig);
+    }
+
+    private static void server(HikariConfig hikariConfig, YamlConfig config, String configRoot, String driver,
+                               String scheme, int defaultPort) {
+        String host = config.getString(configRoot + ".host", "127.0.0.1");
+        int port = config.getInt(configRoot + ".port", defaultPort);
+        String name = config.getString(configRoot + ".name", "velocity_network");
+        String parameters = config.getString(configRoot + ".parameters", "");
+        hikariConfig.setDriverClassName(driver);
+        hikariConfig.setJdbcUrl("jdbc:" + scheme + "://" + host + ":" + port + "/" + name
+                + (parameters.isBlank() ? "" : "?" + parameters));
+        hikariConfig.setUsername(config.getString(configRoot + ".username", "root"));
+        hikariConfig.setPassword(config.getString(configRoot + ".password", ""));
     }
 
     public DatabaseType type() {

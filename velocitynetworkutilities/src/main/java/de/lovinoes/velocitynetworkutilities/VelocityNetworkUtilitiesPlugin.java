@@ -10,6 +10,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.networkutilitiescommon.config.MessagingType;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
+import de.lovinoes.networkutilitiescommon.database.OldDatabase;
 import de.lovinoes.networkutilitiescommon.messaging.NetworkMessagingProvider;
 import de.lovinoes.networkutilitiescommon.messaging.RedisMessagingProvider;
 import de.lovinoes.networkutilitiescommon.vault.VaultCacheDao;
@@ -20,6 +21,7 @@ import org.slf4j.Logger;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 @Plugin(
         id = "velocitynetworkutilities",
@@ -36,6 +38,8 @@ public final class VelocityNetworkUtilitiesPlugin {
     private final Path dataDirectory;
 
     private DatabaseManager databaseManager;
+    private OldDatabase oldDatabase;
+    private boolean moveFailed;
     private NetworkMessagingProvider messagingProvider;
     private VelocityNetworkAPI networkAPI;
 
@@ -48,16 +52,26 @@ public final class VelocityNetworkUtilitiesPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
-        YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", getClass().getClassLoader());
+        // Pinned: a new default database is for new installs. Moving an existing one to it by
+        // itself would leave every ban, mute and history behind.
+        YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", "config.yml",
+                getClass().getClassLoader(), Set.of(), Set.of("database", "messaging"));
 
         moveLegacySqliteFile(config);
         this.databaseManager = new DatabaseManager(config, dataDirectory);
         logger.info("Database pool initialized ({} backend)", databaseManager.type());
+        try {
+            this.oldDatabase = OldDatabase.open(dataDirectory, getClass().getClassLoader()).orElse(null);
+            databaseManager.copyFrom(oldDatabase);
+        } catch (RuntimeException e) {
+            this.moveFailed = true;
+            logger.error("Could not open the database described in {}.", OldDatabase.FILE, e);
+        }
 
         MessagingType messagingType = config.getEnum("messaging.provider", MessagingType.PLUGIN_MESSAGING);
-        this.messagingProvider = messagingType == MessagingType.REDIS
-                ? new RedisMessagingProvider(config, "messaging.redis")
-                : new PluginMessagingProvider();
+        this.messagingProvider = messagingType == MessagingType.PLUGIN_MESSAGING
+                ? new PluginMessagingProvider()
+                : new RedisMessagingProvider(config, "messaging.redis");
         this.messagingProvider.start();
         logger.info("Messaging provider active: {}", messagingType);
 
@@ -66,6 +80,25 @@ public final class VelocityNetworkUtilitiesPlugin {
         this.networkAPI = new VelocityNetworkAPI(databaseManager, messagingProvider, vaultCacheDao);
 
         logger.info("VelocityNetworkUtilities core initialized.");
+    }
+
+    /**
+     * Last of all startup handlers, so every plugin has created its tables and with that copied
+     * them. With a move that did not work the proxy stops: everybody who was banned could join.
+     */
+    @Subscribe(priority = Short.MIN_VALUE)
+    public void onEverythingInitialized(ProxyInitializeEvent event) {
+        if (moveFailed || (oldDatabase != null && oldDatabase.failed())) {
+            logger.error("The move to the new database did not complete, see above. Stopping, because without "
+                    + "the old data no ban would be in force. Fix the cause and start again, or delete {} to "
+                    + "start with an empty database.", OldDatabase.FILE);
+            proxyServer.shutdown();
+            return;
+        }
+        if (oldDatabase != null) {
+            oldDatabase.finish();
+            oldDatabase.close();
+        }
     }
 
     /**
