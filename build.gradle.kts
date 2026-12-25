@@ -117,7 +117,7 @@ tasks.register<Sync>("collectJars") {
     into(layout.projectDirectory.dir("deploy"))
 
     subprojects
-        .filter { it.name != "networkutilitiescommon" }
+        .filter { it.name != "networkutilitiescommon" && it.name != "tests" }
         .forEach { subproject ->
             subproject.tasks.matching { it.name == "shadowJar" }.forEach { shadowTask ->
                 from(shadowTask)

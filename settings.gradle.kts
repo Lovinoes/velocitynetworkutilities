@@ -9,7 +9,8 @@ include(
     "velocitynetworkplayerinfo",
     "velocitynetworkmoderation",
     "papernetworkvanish",
-    "papernetworkchat"
+    "papernetworkchat",
+    "tests"
 )
 
 project(":networkutilitiescommon").projectDir = file("networkutilitiescommon")
