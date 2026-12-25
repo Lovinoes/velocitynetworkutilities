@@ -14,8 +14,9 @@ import java.util.UUID;
 
 /**
  * Everything this plugin remembers per player lives in memory and is keyed by UUID: the active
- * channel, the /r reply target, the showcase cooldown, the anti-spam timer and the message queue. Without
- * this they would accumulate one stale entry per player who has ever connected, for the life of the proxy.
+ * channel, the /r reply target, the showcase cooldown, the anti-spam timer and the message queue.
+ * Without this they would accumulate one stale entry per player who has ever connected, for the
+ * life of the proxy.
  */
 public final class SessionCleanupListener {
 

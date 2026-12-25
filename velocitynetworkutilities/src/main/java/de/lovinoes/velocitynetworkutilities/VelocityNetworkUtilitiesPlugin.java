@@ -40,7 +40,6 @@ public final class VelocityNetworkUtilitiesPlugin {
 
     private DatabaseManager databaseManager;
     private OldDatabase oldDatabase;
-    private boolean moveFailed;
     private NetworkMessagingProvider messagingProvider;
 
     @Inject
@@ -64,7 +63,6 @@ public final class VelocityNetworkUtilitiesPlugin {
             this.oldDatabase = OldDatabase.open(dataDirectory, getClass().getClassLoader()).orElse(null);
             databaseManager.copyFrom(oldDatabase);
         } catch (RuntimeException e) {
-            this.moveFailed = true;
             logger.error("Could not open the database described in {}.", OldDatabase.FILE, e);
         }
 
@@ -87,7 +85,9 @@ public final class VelocityNetworkUtilitiesPlugin {
      */
     @Subscribe(priority = Short.MIN_VALUE)
     public void onEverythingInitialized(ProxyInitializeEvent event) {
-        if (moveFailed || (oldDatabase != null && oldDatabase.failed())) {
+        // Without oldDatabase the move never began: one of the two databases could not be opened.
+        boolean moving = Files.exists(dataDirectory.resolve(OldDatabase.FILE));
+        if (moving && (oldDatabase == null || oldDatabase.failed())) {
             logger.error("The move to the new database did not complete, see above. Stopping, because without "
                     + "the old data no ban would be in force. Fix the cause and start again, or delete {} to "
                     + "start with an empty database.", OldDatabase.FILE);

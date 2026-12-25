@@ -83,6 +83,8 @@ public final class DatabaseMoveCheck {
             System.out.println("   " + MANY + " rows in " + (System.currentTimeMillis() - start) + " ms");
             PunishmentDao punishments = new PunishmentDao(target, "network_punishments", "network_player_addresses");
             NetworkVanishDao vanish = new NetworkVanishDao(target, "network_vanish_state");
+            Fakes.expect("a table nobody asked for yet is named, or a plugin that did not start would lose it",
+                    source.notCopied(), Set.of("chat_settings"));
             ChatSettingsDao settings = new ChatSettingsDao(target, "chat_settings");
             Fakes.expect("nothing failed", source.failed(), false);
 
@@ -101,6 +103,7 @@ public final class DatabaseMoveCheck {
             long next = punishments.insert(new Punishment(0, PunishmentType.WARN, banned, "Griefer", null, null,
                     "Console", "after the move", now, 0, false, null, 0)).join().id();
             Fakes.expect("a new punishment gets an id of its own", next > highest, true);
+            Fakes.expect("now nothing is left", source.notCopied(), Set.of());
             source.finish();
         }
         Fakes.expect("the settings are put aside", Files.exists(dir.resolve(OldDatabase.FILE)), false);

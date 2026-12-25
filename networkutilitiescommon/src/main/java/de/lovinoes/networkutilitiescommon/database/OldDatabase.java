@@ -17,9 +17,12 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Moves the data to another database: with the old connection settings in
@@ -39,6 +42,7 @@ public final class OldDatabase implements AutoCloseable {
 
     private final Path file;
     private final DatabaseManager source;
+    private final Set<String> asked = new HashSet<>();
     private volatile boolean failed;
 
     private OldDatabase(Path file, DatabaseManager source) {
@@ -65,6 +69,7 @@ public final class OldDatabase implements AutoCloseable {
     }
 
     void copy(String table, DatabaseManager target) {
+        asked.add(table.toLowerCase(Locale.ROOT));
         try (Connection from = source.connection(); Connection to = target.connection()) {
             if (!hasTable(from, table)) {
                 LOGGER.log(Level.INFO, "{0}: not in the old database, nothing to copy.", table);
@@ -167,9 +172,28 @@ public final class OldDatabase implements AutoCloseable {
         }
     }
 
+    /** Tables in the old database that no plugin asked for during this start. */
+    public Set<String> notCopied() {
+        Set<String> left = new TreeSet<>();
+        try (Connection from = source.connection(); ResultSet tables = tablesOf(from)) {
+            while (tables.next()) {
+                String table = tables.getString("TABLE_NAME").toLowerCase(Locale.ROOT);
+                if (!asked.contains(table)) {
+                    left.add(table);
+                }
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.WARNING, "Could not check whether every table was copied.", e);
+        }
+        return left;
+    }
+
+    private static ResultSet tablesOf(Connection connection) throws SQLException {
+        return connection.getMetaData().getTables(connection.getCatalog(), null, null, new String[] {"TABLE"});
+    }
+
     private static boolean hasTable(Connection connection, String table) throws SQLException {
-        try (ResultSet tables = connection.getMetaData()
-                .getTables(connection.getCatalog(), null, null, new String[] {"TABLE"})) {
+        try (ResultSet tables = tablesOf(connection)) {
             while (tables.next()) {
                 if (table.equalsIgnoreCase(tables.getString("TABLE_NAME"))) {
                     return true;
@@ -189,6 +213,13 @@ public final class OldDatabase implements AutoCloseable {
 
     /** Everything is copied: puts {@value #FILE} aside, so the next start is an ordinary one. */
     public void finish() {
+        Set<String> left = notCopied();
+        if (!left.isEmpty()) {
+            LOGGER.log(Level.WARNING, "Not copied from the old database: {0}. That is right for tables of other plugins. "
+                    + "If one belongs to a network plugin that is missing here or did not start, get it running, rename "
+                    + "{1}.done back to {1} and start again. What is copied already is left alone.",
+                    String.join(", ", left), FILE);
+        }
         try {
             Files.move(file, file.resolveSibling(FILE + ".done"), StandardCopyOption.REPLACE_EXISTING);
             LOGGER.log(Level.INFO, "Moved to the new database. {0} is now {0}.done and can be deleted; the old "

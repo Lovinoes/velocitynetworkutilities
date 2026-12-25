@@ -67,7 +67,7 @@ New or changed settings go into `config.yml`, all wording into the three files u
 |---|---|---|
 | [SignedVelocity](https://github.com/4drian3d/SignedVelocity) | Stopping and changing chat | Players are disconnected when a message is stopped. The log says so at start. |
 | LuckPerms | Permissions, ranks in chat | No ranks, `<vault_prefix>` and the others are empty |
-| PAPIProxyBridge | PlaceholderAPI placeholders in chat formats | They stay empty |
+| PAPIProxyBridge | PlaceholderAPI placeholders in chat formats | They stay as written |
 | PlaceholderAPI | Vote placeholders on backends | No placeholders, rewards still work |
 | HuskHomes, TAB | Nothing, but they read the `vanished` tag | |
 

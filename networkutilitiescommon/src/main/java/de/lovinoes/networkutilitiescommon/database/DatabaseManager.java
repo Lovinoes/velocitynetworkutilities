@@ -108,8 +108,8 @@ public final class DatabaseManager implements AutoCloseable {
     /**
      * Everything but MySQL understands CREATE INDEX IF NOT EXISTS; MySQL rejects the statement
      * outright. So on MySQL and MariaDB the index is simply created, and being told it already
-     * exists is the answer wanted on every start after the first. MariaDB reports that the same way, so it does not matter which of
-     * the two is really behind either setting.
+     * exists is the answer wanted on every start after the first. MariaDB reports that the same
+     * way, so it does not matter which of the two is really behind either setting.
      */
     public void createIndex(Statement statement, String name, String table, String columns) throws SQLException {
         if (!type.isMySqlFamily()) {

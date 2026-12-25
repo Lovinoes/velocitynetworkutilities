@@ -18,8 +18,9 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Cross-process pub/sub via Valkey, or Redis, whose protocol Valkey speaks. Works identically on the Velocity proxy and Paper backends,
- * used to synchronize state across multiple proxy instances or between proxy and backend servers.
+ * Cross-process pub/sub via Valkey, or Redis, whose protocol Valkey speaks. Works identically on
+ * the Velocity proxy and Paper backends, used to synchronize state across multiple proxy
+ * instances or between proxy and backend servers.
  *
  * With it down, this proxy goes on as if it were the only one: what it sends is dropped, nothing
  * waits for it, and the log says so once, and once more when it is back.
