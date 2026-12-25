@@ -312,9 +312,7 @@ public final class VanishManager {
             if (viewer.getUniqueId().equals(vanishedUuid)) {
                 continue;
             }
-            if (tabList.getEntry(vanishedUuid).isPresent()) {
-                tabList.removeEntry(vanishedUuid);
-            }
+            tabList.removeEntry(vanishedUuid);
         }
     }
 
@@ -333,9 +331,7 @@ public final class VanishManager {
             }
             TabList tabList = viewer.getTabList();
             if (vanished) {
-                if (tabList.getEntry(target.getUniqueId()).isPresent()) {
-                    tabList.removeEntry(target.getUniqueId());
-                }
+                tabList.removeEntry(target.getUniqueId());
             } else if (onSameServer(viewer, target) && tabList.getEntry(target.getUniqueId()).isEmpty()) {
                 // Only for viewers on the same server: a tab list shows the players of its own
                 // server, and adding the entry everywhere would put them in every tab list on

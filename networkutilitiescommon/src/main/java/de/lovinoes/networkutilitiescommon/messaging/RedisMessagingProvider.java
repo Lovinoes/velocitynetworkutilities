@@ -1,9 +1,10 @@
 package de.lovinoes.networkutilitiescommon.messaging;
 
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
-import redis.clients.jedis.JedisPool;
-import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.ConnectionPoolConfig;
+import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.JedisPubSub;
+import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 
 import java.lang.System.Logger.Level;
@@ -25,7 +26,7 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
     private static final long RECONNECT_DELAY_MS = 5000;
 
     private final Map<String, List<MessageListener>> listeners = new ConcurrentHashMap<>();
-    private final JedisPool jedisPool;
+    private final RedisClient redis;
     private final String channelPrefix;
     private final ExecutorService subscriberExecutor;
     private volatile JedisPubSub pubSub;
@@ -38,12 +39,18 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
         int database = config.getInt(configRoot + ".database", 0);
         this.channelPrefix = config.getString(configRoot + ".channel-prefix", "vnu");
 
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(8);
-        // One constructor for both cases: the one without a password also has no database
-        // number, so with no password the configured database was silently ignored.
-        this.jedisPool = new JedisPool(poolConfig, host, port, 5000,
-                password == null || password.isBlank() ? null : password, database);
+        this.redis = RedisClient.builder()
+                .hostAndPort(host, port)
+                .clientConfig(DefaultJedisClientConfig.builder()
+                        .connectionTimeoutMillis(5000)
+                        .socketTimeoutMillis(5000)
+                        .password(password == null || password.isBlank() ? null : password)
+                        .database(database)
+                        .build())
+                .poolConfig(poolConfig)
+                .build();
 
         this.subscriberExecutor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "NetworkUtilities-Redis-Subscriber");
@@ -73,14 +80,14 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
     }
 
     /**
-     * jedis.psubscribe(...) blocks for as long as the subscription stays connected and returns
+     * psubscribe(...) blocks for as long as the subscription stays connected and returns
      * (or throws) the moment it drops. Without a loop here, a single network blip would kill
      * cross-proxy sync silently and permanently until the proxy restarts.
      */
     private void subscribeLoop() {
         while (!stopped) {
-            try (var jedis = jedisPool.getResource()) {
-                jedis.psubscribe(pubSub, channelPrefix + ".*");
+            try {
+                redis.psubscribe(pubSub, channelPrefix + ".*");
             } catch (JedisConnectionException e) {
                 if (stopped) {
                     return;
@@ -125,7 +132,7 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
         }
         subscriberExecutor.shutdownNow();
         try {
-            jedisPool.close();
+            redis.close();
         } catch (RuntimeException e) {
             LOGGER.log(Level.WARNING, "Could not close the Redis connections cleanly.", e);
         }
@@ -138,8 +145,8 @@ public final class RedisMessagingProvider implements NetworkMessagingProvider {
      */
     @Override
     public void publish(String topic, byte[] payload) {
-        try (var jedis = jedisPool.getResource()) {
-            jedis.publish(channelPrefix + "." + topic, new String(payload, StandardCharsets.UTF_8));
+        try {
+            redis.publish(channelPrefix + "." + topic, new String(payload, StandardCharsets.UTF_8));
         } catch (RuntimeException e) {
             LOGGER.log(Level.ERROR, "Could not publish '" + topic + "' to Redis; other proxies will not hear of it.", e);
         }

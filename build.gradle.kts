@@ -2,7 +2,7 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 plugins {
     java
-    id("io.github.goooler.shadow") version "8.1.8" apply false
+    id("com.gradleup.shadow") version "9.6.1" apply false
 }
 
 // Which proxy API the Velocity modules compile against. Velocity's by default; Velocity-CTD's
@@ -23,7 +23,7 @@ extra["paperApi"] = paperApiDependency
 
 allprojects {
     group = "de.lovinoes"
-    version = "1.0.0"
+    version = "${rootProject.property("minecraftVersion")}-${System.getenv("GITHUB_RUN_NUMBER") ?: "dev"}"
 
     repositories {
         mavenCentral()
@@ -48,7 +48,7 @@ allprojects {
 
 subprojects {
     apply(plugin = "java")
-    apply(plugin = "io.github.goooler.shadow")
+    apply(plugin = "com.gradleup.shadow")
 
     java {
         toolchain {
@@ -61,6 +61,18 @@ subprojects {
         // Velocity's API, Velocity-CTD's and Paper's are all built for Java 25, and Gradle's
         // variant resolution refuses a lower-targeted consumer, so this has to stay at 25.
         options.release.set(25)
+
+        // @Plugin needs its version as a constant, so the sources say "@version@" and the
+        // velocity-plugin.json generated from it gets the real one.
+        val pluginVersion = project.version.toString()
+        val description = destinationDirectory.file("velocity-plugin.json")
+        inputs.property("pluginVersion", pluginVersion)
+        doLast {
+            val file = description.get().asFile
+            if (file.exists()) {
+                file.writeText(file.readText().replace("@version@", pluginVersion))
+            }
+        }
     }
 
     tasks.withType<ProcessResources> {
@@ -68,10 +80,13 @@ subprojects {
 
         // The Paper plugins' api-version comes from minecraftVersion in gradle.properties, so it
         // can never drift from the paper-api they were compiled against.
-        val minecraftVersion = rootProject.property("minecraftVersion").toString()
-        inputs.property("minecraftVersion", minecraftVersion)
+        val values = mapOf(
+            "minecraftVersion" to rootProject.property("minecraftVersion").toString(),
+            "pluginVersion" to project.version.toString()
+        )
+        inputs.properties(values)
         filesMatching("paper-plugin.yml") {
-            expand("minecraftVersion" to minecraftVersion)
+            expand(values)
         }
     }
 
@@ -85,6 +100,8 @@ subprojects {
         // then resolve to the plain jar (just class files, no shading) instead of implicitly
         // depending on this task, which only needs to run for the final deployable plugin jar.
         archiveClassifier.set("all")
+        // INCLUDE, so that every library's service files reach the merging and none is dropped.
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mergeServiceFiles()
     }
 

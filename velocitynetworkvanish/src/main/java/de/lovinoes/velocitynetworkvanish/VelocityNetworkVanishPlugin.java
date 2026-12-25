@@ -29,7 +29,7 @@ import java.util.Set;
 @Plugin(
         id = "velocitynetworkvanish",
         name = "VelocityNetworkVanish",
-        version = "1.0.0",
+        version = "@version@",
         description = "Network-wide vanish.",
         url = "https://lovinoes.de",
         authors = {"Lovinoes"},

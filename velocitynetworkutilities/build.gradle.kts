@@ -6,9 +6,8 @@ dependencies {
 
 tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar") {
     archiveBaseName.set("VelocityNetworkUtilities")
-    // No relocate() rules: Shadow only runs its ASM class-remapping pass when relocators are
-    // configured, and that pass cannot parse Java 25 (class file major version 69) bytecode
-    // regardless of shadow/ASM version. Bundled HikariCP/MariaDB/SQLite/Jedis/SnakeYAML stay
-    // at their original package names as a result; if another Velocity plugin on the same
-    // proxy bundles a conflicting version of one of these, that is the tradeoff.
+    // No relocate() rules, and none needed: Velocity gives each plugin its own class loader,
+    // which looks in the proxy, then in the plugin's own jar, and only then in other plugins. So
+    // two plugins can bundle different versions of HikariCP or Jedis without meeting. SQLite
+    // could not be relocated anyway, since its native library looks its classes up by name.
 }

@@ -187,13 +187,13 @@ public final class RedisCheck {
                             pattern = command.get(1);
                             subscriptions++;
                             wasSubscriber = true;
-                            write(out, array(bulk("psubscribe"), bulk(pattern), ":1\r\n"));
+                            write(out, push(bulk("psubscribe"), bulk(pattern), ":1\r\n"));
                             subscriber = out;
                             subscribed.countDown();
                         }
                         case "PUNSUBSCRIBE" -> {
                             subscriber = null;
-                            write(out, array(bulk("punsubscribe"), bulk(pattern), ":0\r\n"));
+                            write(out, push(bulk("punsubscribe"), bulk(pattern), ":0\r\n"));
                             ended.countDown();
                         }
                         case "PUBLISH" -> {
@@ -201,10 +201,13 @@ public final class RedisCheck {
                             OutputStream to = subscriber;
                             String prefix = pattern == null ? null : pattern.substring(0, pattern.length() - 1);
                             if (to != null && command.get(1).startsWith(prefix)) {
-                                write(to, array(bulk("pmessage"), bulk(pattern), bulk(command.get(1)), bulk(command.get(2))));
+                                write(to, push(bulk("pmessage"), bulk(pattern), bulk(command.get(1)), bulk(command.get(2))));
                             }
                             write(out, ":1\r\n");
                         }
+                        // Protocol 3, which Jedis asks for: a map answers it, and messages of a
+                        // subscription arrive as "push" (>) rather than as an array (*).
+                        case "HELLO" -> write(out, "%1\r\n" + bulk("proto") + ":3\r\n");
                         case "PING" -> write(out, "+PONG\r\n");
                         default -> write(out, "+OK\r\n");
                     }
@@ -228,8 +231,8 @@ public final class RedisCheck {
             return "$" + value.getBytes(StandardCharsets.UTF_8).length + "\r\n" + value + "\r\n";
         }
 
-        private static String array(String... parts) {
-            return "*" + parts.length + "\r\n" + String.join("", parts);
+        private static String push(String... parts) {
+            return ">" + parts.length + "\r\n" + String.join("", parts);
         }
 
         private static List<String> readCommand(InputStream in) throws IOException {

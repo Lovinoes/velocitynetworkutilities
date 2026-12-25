@@ -39,7 +39,7 @@ import java.util.Set;
 @Plugin(
         id = "velocitynetworkchat",
         name = "VelocityNetworkChat",
-        version = "1.0.0",
+        version = "@version@",
         description = "Network chat: channels, mentions, private messages and item showcase.",
         url = "https://lovinoes.de",
         authors = {"Lovinoes"},

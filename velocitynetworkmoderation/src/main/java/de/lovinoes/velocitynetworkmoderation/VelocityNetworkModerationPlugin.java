@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 @Plugin(
         id = "velocitynetworkmoderation",
         name = "VelocityNetworkModeration",
-        version = "1.0.0",
+        version = "@version@",
         description = "Bans, mutes, kicks, warnings, history and chat filter for the network.",
         url = "https://lovinoes.de",
         authors = {"Lovinoes"},

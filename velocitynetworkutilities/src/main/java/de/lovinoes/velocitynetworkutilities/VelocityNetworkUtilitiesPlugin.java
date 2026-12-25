@@ -24,7 +24,7 @@ import java.nio.file.Path;
 @Plugin(
         id = "velocitynetworkutilities",
         name = "VelocityNetworkUtilities",
-        version = "1.0.0",
+        version = "@version@",
         description = "Shared database and messaging for the network plugins.",
         url = "https://lovinoes.de",
         authors = {"Lovinoes"}

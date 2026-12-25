@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 @Plugin(
         id = "playeruuidcachevelocity",
         name = "PlayerUUIDCacheVelocity",
-        version = "1.0.0",
+        version = "@version@",
         description = "Player name, UUID and session cache for the network.",
         url = "https://lovinoes.de",
         authors = {"Lovinoes"},

@@ -22,7 +22,7 @@ import java.util.List;
 @Plugin(
         id = "velocitynetworkplayerinfo",
         name = "VelocityNetworkPlayerInfo",
-        version = "1.0.0",
+        version = "@version@",
         description = "Network-wide join and leave messages and player lookup.",
         url = "https://lovinoes.de",
         authors = {"Lovinoes"},

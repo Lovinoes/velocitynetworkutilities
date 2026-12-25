@@ -1,10 +1,10 @@
-# A Paper plugin, not a Bukkit one. api-version is filled in at build time from minecraftVersion
-# in gradle.properties.
+# A Paper plugin, not a Bukkit one. version and api-version are filled in at build time from
+# gradle.properties.
 #
 # Paper plugins have their own classloader. Another plugin that wants to listen for
 # PlayerVanishStateChangeEvent has to declare PaperNetworkVanish as a dependency to see the class.
 name: PaperNetworkVanish
-version: '1.0.0'
+version: '${pluginVersion}'
 main: de.lovinoes.papernetworkvanish.PaperNetworkVanishPlugin
 api-version: '${minecraftVersion}'
 authors: [Lovinoes]
