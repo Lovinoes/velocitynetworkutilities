@@ -8,7 +8,7 @@ dependencies {
     implementation(rootProject.extra["velocityApi"] as String)
     implementation(rootProject.extra["paperApi"] as String)
     implementation("net.luckperms:api:5.5")
-    implementation("me.clip:placeholderapi:2.12.3") { isTransitive = false }
+    implementation("maven.modrinth:placeholderapi:2.12.3") { isTransitive = false }
 }
 
 tasks.named("shadowJar") {

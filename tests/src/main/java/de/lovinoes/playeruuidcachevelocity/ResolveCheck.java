@@ -1,8 +1,11 @@
 package de.lovinoes.playeruuidcachevelocity;
 
 import checks.TestDatabase;
+import com.sun.net.httpserver.HttpServer;
 import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -19,9 +22,21 @@ public final class ResolveCheck {
     public static void main(String[] args) throws Exception {
         Path dir = Path.of(args[0]);
         Files.createDirectories(dir);
+        // Stands in for Mojang, which limits how often it is asked and refuses some build machines.
+        HttpServer mojang = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        mojang.createContext("/", exchange -> {
+            boolean known = exchange.getRequestURI().getPath().equalsIgnoreCase("/notch");
+            byte[] answer = (known ? "{\"id\":\"" + NOTCH.toString().replace("-", "") + "\",\"name\":\"Notch\"}"
+                    : "{\"errorMessage\":\"Couldn't find any profile with that name\"}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(known ? 200 : 404, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        mojang.start();
         try (DatabaseManager db = TestDatabase.open(dir)) {
             PlayerCacheDao dao = new PlayerCacheDao(db, "uuid_cache");
-            PlayerCacheAPI api = new PlayerCacheAPI(dao, new MojangLookupService(Executors.newCachedThreadPool(), 5000));
+            PlayerCacheAPI api = new PlayerCacheAPI(dao, new MojangLookupService(
+                    Executors.newVirtualThreadPerTaskExecutor(), 5000, "http://127.0.0.1:" + mojang.getAddress().getPort() + "/"));
 
             UUID steve = UUID.randomUUID();
             api.recordLogin(steve, "Steve_Test").join();
@@ -42,11 +57,15 @@ public final class ResolveCheck {
             expect("findByUsername still only knows players who joined",
                     api.findByUsername("notch").get(15, TimeUnit.SECONDS).isPresent(), false);
 
+            expect("a name nobody has is not found", api.resolve("nobody_here").get(15, TimeUnit.SECONDS), Optional.empty());
+
             // Notch joined once under an old name: resolving his current name finds that record.
             api.recordLogin(NOTCH, "OldNotchName").join();
             expect("a renamed player is found under their new name",
                     api.resolve("Notch").get(15, TimeUnit.SECONDS).map(PlayerRecord::username),
                     Optional.of("OldNotchName"));
+        } finally {
+            mojang.stop(0);
         }
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " FAILED");
         if (failures > 0) {

@@ -38,10 +38,10 @@ allprojects {
             forRepository { maven("https://repo.william278.net/releases") }
             filter { includeGroup("net.william278") }
         }
-        // PlaceholderAPI, for the same reason.
+        // PlaceholderAPI, as published on Modrinth.
         exclusiveContent {
-            forRepository { maven("https://repo.extendedclip.com/releases") }
-            filter { includeGroup("me.clip") }
+            forRepository { maven("https://api.modrinth.com/maven") }
+            filter { includeGroup("maven.modrinth") }
         }
         // Velocity-CTD's API, only ever asked for its own group, for the same reason.
         exclusiveContent {

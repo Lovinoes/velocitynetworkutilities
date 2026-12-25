@@ -27,7 +27,7 @@ Look for: `deprecated`, `removal`, `PlayerChatEvent`, `CommandExecuteEvent`, `Lo
 | Java | `build.gradle.kts`, `.github/workflows/build.yml` | What Paper and Velocity are built for |
 | HikariCP, PostgreSQL, MariaDB, SQLite, Jedis, SnakeYAML, Adventure | `networkutilitiescommon/build.gradle.kts` | [Maven Central](https://central.sonatype.com) |
 | LuckPerms, PAPIProxyBridge | `velocitynetworkchat/build.gradle.kts` and `tests/build.gradle.kts` | Their release pages |
-| PlaceholderAPI | `papernetworkvotes/build.gradle.kts` and `tests/build.gradle.kts` | [Releases](https://github.com/PlaceholderAPI/PlaceholderAPI/releases) |
+| PlaceholderAPI | `papernetworkvotes/build.gradle.kts` and `tests/build.gradle.kts` | [Modrinth](https://modrinth.com/plugin/placeholderapi/versions), where the build takes it from |
 | Test servers | `tests/docker-compose.yml` | The versions people really run |
 
 Held back on purpose: the MariaDB driver stays on 3.5 until 4.x has proved itself. Adventure has to match the version Paper and Velocity ship.

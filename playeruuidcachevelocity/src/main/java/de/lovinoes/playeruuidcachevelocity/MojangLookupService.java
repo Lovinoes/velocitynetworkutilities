@@ -21,11 +21,18 @@ public final class MojangLookupService {
     private static final String LOOKUP_URL = "https://api.mojang.com/users/profiles/minecraft/";
     private static final java.util.regex.Pattern VALID_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,16}");
 
+    private final String lookupUrl;
     private final HttpClient httpClient;
     private final Executor executor;
     private final long timeoutMs;
 
     public MojangLookupService(Executor executor, long timeoutMs) {
+        this(executor, timeoutMs, LOOKUP_URL);
+    }
+
+    /** @param lookupUrl what the name is added to, so that tests need not ask Mojang */
+    MojangLookupService(Executor executor, long timeoutMs, String lookupUrl) {
+        this.lookupUrl = lookupUrl;
         this.executor = executor;
         this.timeoutMs = timeoutMs;
         this.httpClient = HttpClient.newBuilder()
@@ -50,7 +57,7 @@ public final class MojangLookupService {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(LOOKUP_URL + username))
+                        .uri(URI.create(lookupUrl + username))
                         .timeout(Duration.ofMillis(timeoutMs))
                         .GET()
                         .build();
