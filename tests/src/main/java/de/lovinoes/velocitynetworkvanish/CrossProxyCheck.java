@@ -1,6 +1,7 @@
 package de.lovinoes.velocitynetworkvanish;
 
 import com.velocitypowered.api.proxy.ProxyServer;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
 import org.slf4j.LoggerFactory;
@@ -20,7 +21,7 @@ public final class CrossProxyCheck {
 
     public static void main(String[] args) throws Exception {
         PluginMessagingProvider bus = new PluginMessagingProvider();
-        VelocityNetworkAPI api = new VelocityNetworkAPI(null, bus);
+        VelocityNetworkAPI api = new VelocityNetworkAPI(null, bus, ServerRules.NONE);
         AtomicInteger snapshots = new AtomicInteger();
         ProxyServer proxy = (ProxyServer) Proxy.newProxyInstance(CrossProxyCheck.class.getClassLoader(),
                 new Class<?>[] {ProxyServer.class}, (p, method, arguments) -> switch (method.getName()) {

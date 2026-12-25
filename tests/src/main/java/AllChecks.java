@@ -1,5 +1,8 @@
 import checks.TestDatabase;
 import de.lovinoes.networkutilitiescommon.config.DatabaseType;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
+import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
+import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -64,6 +67,8 @@ public final class AllChecks {
                 + (TestDatabase.type == DatabaseType.SQLITE ? "" : " on " + TestDatabase.type);
         Path dir = Files.createDirectories(work.resolve(title.replace(' ', '-')));
         output.reset();
+        // The one thing checks share: whatever the last one put there must not matter.
+        new VelocityNetworkAPI(null, new PluginMessagingProvider(), ServerRules.NONE);
         long start = System.nanoTime();
         Throwable failure = null;
         try {

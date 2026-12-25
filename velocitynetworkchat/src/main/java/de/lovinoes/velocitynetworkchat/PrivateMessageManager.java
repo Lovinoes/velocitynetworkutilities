@@ -4,6 +4,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.velocitynetworkchat.showcase.ShowcaseService;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -96,7 +97,8 @@ public final class PrivateMessageManager {
      */
     private void deliver(Player sender, Player target, String message) {
         // Only once the target is known to exist, so a mistyped name does not start a cooldown.
-        if (!antiSpam.allowPrivate(sender, target.getUniqueId(), message)) {
+        if (!VelocityNetworkAPI.get().serverRules().isOff(sender, ServerRules.Feature.ANTI_SPAM)
+                && !antiSpam.allowPrivate(sender, target.getUniqueId(), message)) {
             return;
         }
         Component messageComponent = sender.hasPermission(colorPermission)

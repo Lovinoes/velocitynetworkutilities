@@ -6,6 +6,9 @@ import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.velocitynetworkmoderation.filter.ChatFilter;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules.Feature;
+import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 
 import java.util.List;
 import java.util.Locale;
@@ -65,12 +68,15 @@ public final class FilterListener {
     @SuppressWarnings("deprecation")
     @Subscribe(priority = PRIORITY)
     public void onChat(PlayerChatEvent event) {
-        if (!event.getResult().isAllowed()) {
+        Player player = event.getPlayer();
+        ServerRules rules = VelocityNetworkAPI.get().serverRules();
+        if (!event.getResult().isAllowed() || rules.isOff(player, Feature.FILTER)) {
             return;
         }
-        Player player = event.getPlayer();
         String message = event.getResult().getMessage().orElse(event.getMessage());
-        boolean mayCensor = proxyServer.getPluginManager().isLoaded("velocitynetworkchat");
+        // Where our chat is off the message goes on to the server, and must not be changed.
+        boolean mayCensor = proxyServer.getPluginManager().isLoaded("velocitynetworkchat")
+                && !rules.isOff(player, Feature.CHAT);
 
         ChatFilter.Outcome outcome = filter.apply(player, message, mayCensor, null);
         switch (outcome.kind()) {
@@ -83,7 +89,10 @@ public final class FilterListener {
 
     @Subscribe(priority = PRIORITY)
     public void onCommand(CommandExecuteEvent event) {
-        if (!event.getResult().isAllowed() || !(event.getCommandSource() instanceof Player player)) {
+        // A command handed to the server does not count as allowed, but its text is checked too.
+        boolean forwarded = event.getResult().isForwardToServer();
+        if (!event.getResult().isAllowed() && !forwarded || !(event.getCommandSource() instanceof Player player)
+                || VelocityNetworkAPI.get().serverRules().isOff(player, Feature.FILTER)) {
             return;
         }
         String command = event.getResult().getCommand().orElse(event.getCommand());
@@ -110,7 +119,7 @@ public final class FilterListener {
         // The alias as typed, namespace included, because that is what the proxy looks up. A
         // namespaced or unknown alias, or one this player may not use, is not run by the proxy
         // and would be passed to the backend, so it cannot be censored.
-        boolean mayCensor = proxyServer.getCommandManager().hasCommand(MuteListener.typedRoot(command), player);
+        boolean mayCensor = !forwarded && proxyServer.getCommandManager().hasCommand(MuteListener.typedRoot(command), player);
 
         ChatFilter.Outcome outcome = filter.apply(player, text, mayCensor, root);
         switch (outcome.kind()) {

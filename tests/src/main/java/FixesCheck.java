@@ -21,6 +21,7 @@ import de.lovinoes.velocitynetworkmoderation.punishment.Punishment;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentDao;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentManager;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentType;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
 import net.kyori.adventure.text.Component;
@@ -58,7 +59,7 @@ public final class FixesCheck {
 
         // One connection, so that the order of the writes below is certain.
         try (DatabaseManager database = TestDatabase.open(dir, 1)) {
-            new VelocityNetworkAPI(database, new PluginMessagingProvider());
+            new VelocityNetworkAPI(database, new PluginMessagingProvider(), ServerRules.NONE);
             storedState(database);
             moderation(dir, none, database);
         }

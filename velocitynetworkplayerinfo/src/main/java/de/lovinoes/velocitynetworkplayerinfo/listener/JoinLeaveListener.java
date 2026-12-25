@@ -6,6 +6,7 @@ import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.util.Sessions;
 import net.kyori.adventure.text.Component;
@@ -89,7 +90,8 @@ public final class JoinLeaveListener {
         boolean vanished = VelocityNetworkAPI.get().isVanished(player.getUniqueId());
         Component message = ChatColorParser.parse(format, Placeholder.unparsed("player", player.getUsername()));
         for (Player recipient : proxyServer.getAllPlayers()) {
-            if (vanished && !recipient.hasPermission(seeVanishedPermission)) {
+            if (vanished && !recipient.hasPermission(seeVanishedPermission)
+                    || VelocityNetworkAPI.get().serverRules().isOff(recipient, ServerRules.Feature.JOIN_MESSAGES)) {
                 continue;
             }
             recipient.sendMessage(message);

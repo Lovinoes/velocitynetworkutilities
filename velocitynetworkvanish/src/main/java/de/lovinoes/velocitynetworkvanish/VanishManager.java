@@ -8,6 +8,7 @@ import com.velocitypowered.api.proxy.player.TabListEntry;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
 import de.lovinoes.networkutilitiescommon.messaging.MessageListener;
 import de.lovinoes.networkutilitiescommon.vanish.NetworkVanishDao;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkvanish.event.PlayerVanishStateChangeEvent;
 import net.kyori.adventure.sound.Sound;
@@ -133,7 +134,9 @@ public final class VanishManager {
         Component message = ChatColorParser.parse(format, Placeholder.unparsed("player", player.getUsername()));
         for (Player recipient : proxyServer.getAllPlayers()) {
             if (recipient.getUniqueId().equals(player.getUniqueId())
-                    || recipient.hasPermission(seeVanishedPermission)) {
+                    || recipient.hasPermission(seeVanishedPermission)
+                    // Where real joins are not shown, a fake one would stand out.
+                    || VelocityNetworkAPI.get().serverRules().isOff(recipient, ServerRules.Feature.JOIN_MESSAGES)) {
                 continue;
             }
             recipient.sendMessage(message);

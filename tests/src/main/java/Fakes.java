@@ -1,8 +1,13 @@
+import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
+import com.velocitypowered.api.plugin.PluginManager;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.ServerConnection;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.proxy.server.ServerInfo;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
@@ -26,6 +31,10 @@ final class Fakes {
     /** Who the proxy says is online, by UUID. Tests put connections in and take them out. */
     final Map<UUID, Player> online = new ConcurrentHashMap<>();
     final List<Component> console = new CopyOnWriteArrayList<>();
+    /** Servers in velocity.toml, installed plugins, and commands the proxy itself has. */
+    final Set<String> servers = ConcurrentHashMap.newKeySet();
+    final Set<String> plugins = ConcurrentHashMap.newKeySet();
+    final Set<String> commands = ConcurrentHashMap.newKeySet();
     final ProxyServer proxy;
 
     Fakes() {
@@ -38,10 +47,22 @@ final class Fakes {
                     }
                     return method.getReturnType() == boolean.class ? true : null;
                 });
+        PluginManager pluginManager = (PluginManager) Proxy.newProxyInstance(Fakes.class.getClassLoader(),
+                new Class<?>[] {PluginManager.class}, (p, method, arguments) ->
+                        method.getName().equals("isLoaded") ? plugins.contains((String) arguments[0]) : null);
+        CommandManager commandManager = (CommandManager) Proxy.newProxyInstance(Fakes.class.getClassLoader(),
+                new Class<?>[] {CommandManager.class}, (p, method, arguments) ->
+                        method.getName().equals("hasCommand") ? commands.contains((String) arguments[0]) : null);
         proxy = (ProxyServer) Proxy.newProxyInstance(Fakes.class.getClassLoader(), new Class<?>[] {ProxyServer.class},
                 (p, method, arguments) -> switch (method.getName()) {
                     case "getConsoleCommandSource" -> consoleSource;
                     case "getAllPlayers" -> List.copyOf(online.values());
+                    case "getPluginManager" -> pluginManager;
+                    case "getCommandManager" -> commandManager;
+                    case "getServer" -> servers.contains((String) arguments[0])
+                            ? Optional.of(Proxy.newProxyInstance(Fakes.class.getClassLoader(),
+                                    new Class<?>[] {RegisteredServer.class}, (s, m, a) -> null))
+                            : Optional.empty();
                     case "getPlayer" -> arguments[0] instanceof UUID id
                             ? Optional.ofNullable(online.get(id))
                             : online.values().stream()
@@ -60,6 +81,8 @@ final class Fakes {
         final List<Component> told = new CopyOnWriteArrayList<>();
         final List<Component> disconnectedWith = new CopyOnWriteArrayList<>();
         final Player player;
+        /** The backend they are on, or null while on none. */
+        volatile String server;
 
         Connection(UUID id, String name, String address, Set<String> permissions) {
             this.id = id;
@@ -72,7 +95,10 @@ final class Fakes {
                         case "getUsername" -> name;
                         case "hasPermission" -> permissions.contains((String) arguments[0]);
                         case "getRemoteAddress" -> InetSocketAddress.createUnresolved(address, 25565);
-                        case "getCurrentServer" -> Optional.empty();
+                        case "getCurrentServer" -> Optional.ofNullable(server).map(backend -> Proxy.newProxyInstance(
+                                Fakes.class.getClassLoader(), new Class<?>[] {ServerConnection.class}, (s, m, a) ->
+                                        m.getName().equals("getServerInfo") ? new ServerInfo(backend,
+                                                InetSocketAddress.createUnresolved("backend", 25565)) : null));
                         case "sendMessage" -> {
                             if (arguments != null && arguments.length > 0 && arguments[0] instanceof Component c) {
                                 told.add(c);
@@ -106,6 +132,13 @@ final class Fakes {
     Connection join(String name, String address, String... permissions) {
         Connection connection = new Connection(UUID.randomUUID(), name, address, Set.of(permissions));
         online.put(connection.id, connection.player);
+        return connection;
+    }
+
+    /** Joins and lands on this backend. */
+    Connection joinOn(String server, String name, String... permissions) {
+        Connection connection = join(name, "1.1.1.1", permissions);
+        connection.server = server;
         return connection;
     }
 

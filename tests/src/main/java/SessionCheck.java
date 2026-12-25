@@ -22,6 +22,7 @@ import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentDao;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentManager;
 import de.lovinoes.velocitynetworkmoderation.punishment.PunishmentType;
 import de.lovinoes.velocitynetworkplayerinfo.listener.JoinLeaveListener;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
 import de.lovinoes.velocitynetworkutilities.util.Sessions;
@@ -49,7 +50,7 @@ public final class SessionCheck {
         helper();
 
         try (DatabaseManager database = TestDatabase.open(dir)) {
-            new VelocityNetworkAPI(database, new PluginMessagingProvider());
+            new VelocityNetworkAPI(database, new PluginMessagingProvider(), ServerRules.NONE);
             mute(dir, none, database);
             lastSeen(database);
         }

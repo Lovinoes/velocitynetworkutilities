@@ -15,6 +15,8 @@ import de.lovinoes.velocitynetworkchat.SenderQueue;
 import de.lovinoes.velocitynetworkchat.backend.BackendBridge;
 import de.lovinoes.velocitynetworkchat.showcase.ShowcaseService;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules.Feature;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -116,6 +118,13 @@ public final class ChatListener {
         ChatChannel channel = triggered.orElseGet(() -> channelManager.activeChannel(sender.getUniqueId()));
         String message = triggered.isPresent() ? rawMessage.substring(channel.prefixTrigger().length()) : rawMessage;
 
+        // Left alone, so it reaches that server's own chat like on a proxy without this plugin. Not
+        // for a vanished player, whom that chat would show to everyone.
+        if (isPublic(channel) && rules().isOff(sender, Feature.CHAT)
+                && !VelocityNetworkAPI.get().isVanished(sender.getUniqueId())) {
+            return;
+        }
+
         event.setResult(PlayerChatEvent.ChatResult.denied());
 
         if (!mayWrite(sender, channel)) {
@@ -133,7 +142,7 @@ public final class ChatListener {
 
         // After the permission check, so a message that was never going to be sent does not
         // start a cooldown. AntiSpam tells the player why when it refuses.
-        if (!antiSpam.allowChat(sender, channel.key(), message)) {
+        if (!rules().isOff(sender, Feature.ANTI_SPAM) && !antiSpam.allowChat(sender, channel.key(), message)) {
             return;
         }
 
@@ -142,6 +151,15 @@ public final class ChatListener {
                 : ChatColorParser.plain(message);
 
         senderQueue.submit(sender.getUniqueId(), () -> process(sender, channel, messageComponent));
+    }
+
+    private static ServerRules rules() {
+        return VelocityNetworkAPI.get().serverRules();
+    }
+
+    /** Anyone may read it. Staff chat and the like are not, and work on every server. */
+    private static boolean isPublic(ChatChannel channel) {
+        return channel.readPermission().isEmpty();
     }
 
     private static boolean mayWrite(Player sender, ChatChannel channel) {
@@ -259,6 +277,9 @@ public final class ChatListener {
      */
     private boolean canReceive(Player sender, ChatChannel channel, Player recipient) {
         if (channel.scope() == ChatChannel.ChannelScope.SERVER && !isOnSameServer(sender, recipient)) {
+            return false;
+        }
+        if (isPublic(channel) && rules().isOff(recipient, Feature.CHAT)) {
             return false;
         }
         // Without this a channel's permission only decided who could WRITE into it, and every

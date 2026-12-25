@@ -35,3 +35,27 @@ messaging:
     password: ""
     database: 0
     channel-prefix: "vnu"
+
+# Switches things off on certain servers, such as a minigame that has its own chat. Nothing is off
+# unless it is listed here. Names are the ones from velocity.toml; * stands for anything, so
+# "bedwars-*" covers bedwars-1 and bedwars-2.
+#
+#   servers:
+#     minigames:
+#       disable: [chat, showcase, join-messages, vote-messages]
+#       backend-commands: [g, l, m]
+#
+# disable:
+#   chat           Messages go to that server's own chat, and public network channels are not shown
+#                  there. Channels with a read-permission, such as staff chat, work as everywhere.
+#   showcase       [item], [inv] and [pos] stay as typed.
+#   anti-spam      No chat cooldown.
+#   filter         No word filter.
+#   join-messages  Network join and leave messages are not shown there.
+#   vote-messages  Vote announcements, vote party messages and reminders are not shown there.
+#
+# backend-commands: commands that go to that server although the proxy has one of the same name.
+# Every alias has to be listed.
+#
+# Bans, mutes and vanish always apply everywhere.
+servers: {}

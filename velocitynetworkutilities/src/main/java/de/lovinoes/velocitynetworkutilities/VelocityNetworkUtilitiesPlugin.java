@@ -13,8 +13,10 @@ import de.lovinoes.networkutilitiescommon.database.DatabaseManager;
 import de.lovinoes.networkutilitiescommon.database.OldDatabase;
 import de.lovinoes.networkutilitiescommon.messaging.NetworkMessagingProvider;
 import de.lovinoes.networkutilitiescommon.messaging.RedisMessagingProvider;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
 import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import de.lovinoes.velocitynetworkutilities.messaging.PluginMessagingProvider;
+import de.lovinoes.velocitynetworkutilities.util.BackendCommands;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -53,7 +55,7 @@ public final class VelocityNetworkUtilitiesPlugin {
         // Pinned: a new default database is for new installs. Moving an existing one to it by
         // itself would leave every ban, mute and history behind.
         YamlConfig config = YamlConfig.load(dataDirectory, "config.yml", "config.yml",
-                getClass().getClassLoader(), Set.of(), Set.of("database", "messaging"));
+                getClass().getClassLoader(), Set.of("servers"), Set.of("database", "messaging"));
 
         moveLegacySqliteFile(config);
         this.databaseManager = new DatabaseManager(config, dataDirectory);
@@ -73,7 +75,8 @@ public final class VelocityNetworkUtilitiesPlugin {
         this.messagingProvider.start();
         logger.info("Messaging provider active: {}", messagingType);
 
-        new VelocityNetworkAPI(databaseManager, messagingProvider);
+        new VelocityNetworkAPI(databaseManager, messagingProvider, ServerRules.read(config, proxyServer, logger));
+        proxyServer.getEventManager().register(this, new BackendCommands());
 
         logger.info("VelocityNetworkUtilities core initialized.");
     }

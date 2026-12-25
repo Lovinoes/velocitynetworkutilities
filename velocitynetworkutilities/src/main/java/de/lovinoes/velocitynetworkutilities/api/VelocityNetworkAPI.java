@@ -19,9 +19,12 @@ public final class VelocityNetworkAPI {
     private final DatabaseManager databaseManager;
     private final NetworkMessagingProvider messagingProvider;
     private final Set<UUID> vanishedPlayers = ConcurrentHashMap.newKeySet();
+    private final ServerRules serverRules;
     private volatile String seeVanishedPermission = VanishPermissions.SEE_VANISHED;
 
-    public VelocityNetworkAPI(DatabaseManager databaseManager, NetworkMessagingProvider messagingProvider) {
+    public VelocityNetworkAPI(DatabaseManager databaseManager, NetworkMessagingProvider messagingProvider,
+                              ServerRules serverRules) {
+        this.serverRules = serverRules;
         this.databaseManager = databaseManager;
         this.messagingProvider = messagingProvider;
         instance = this;
@@ -40,6 +43,11 @@ public final class VelocityNetworkAPI {
 
     public NetworkMessagingProvider messaging() {
         return messagingProvider;
+    }
+
+    /** What is switched off on which server. */
+    public ServerRules serverRules() {
+        return serverRules;
     }
 
     /**

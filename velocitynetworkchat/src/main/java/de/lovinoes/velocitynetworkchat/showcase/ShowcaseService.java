@@ -5,6 +5,8 @@ import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
 import de.lovinoes.networkutilitiescommon.config.YamlConfig;
 import de.lovinoes.velocitynetworkchat.backend.BackendBridge;
 import de.lovinoes.velocitynetworkchat.backend.Protocol;
+import de.lovinoes.velocitynetworkutilities.api.ServerRules;
+import de.lovinoes.velocitynetworkutilities.api.VelocityNetworkAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -105,7 +107,7 @@ public final class ShowcaseService {
      *         wrong leaves the tokens as typed, so the message itself is still delivered.
      */
     public CompletableFuture<Optional<Component>> apply(Player sender, Component message) {
-        if (!enabled) {
+        if (!enabled || VelocityNetworkAPI.get().serverRules().isOff(sender, ServerRules.Feature.SHOWCASE)) {
             return CompletableFuture.completedFuture(Optional.of(message));
         }
 
