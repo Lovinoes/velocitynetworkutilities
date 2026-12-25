@@ -83,8 +83,9 @@ public final class VanishManager {
         return vanishedPlayers.contains(uuid);
     }
 
-    public void toggleVanish(Player player) {
-        setVanished(player, !isVanished(player.getUniqueId()), false);
+    /** Names of everyone vanished, online or not. */
+    public Set<String> vanishedNames() {
+        return Set.copyOf(vanishedSnapshot().values());
     }
 
     /**

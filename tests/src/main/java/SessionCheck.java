@@ -83,12 +83,6 @@ public final class SessionCheck {
         fakes.online.put(steve.id, second.player);
         Fakes.expect("replaced by a newer connection: the account is still on",
                 Sessions.ended(fakes.proxy, new DisconnectEvent(steve.player, LoginStatus.CONFLICTING_LOGIN)), false);
-
-        for (LoginStatus status : LoginStatus.values()) {
-            boolean wanted = status == LoginStatus.SUCCESSFUL_LOGIN || status == LoginStatus.PRE_SERVER_JOIN;
-            Fakes.expect(status + " counts as having logged in: " + wanted,
-                    Sessions.hadLoggedIn(new DisconnectEvent(steve.player, status)), wanted);
-        }
     }
 
     /** The mute bypass: a muted player trying to join a second time must stay muted. */
@@ -151,13 +145,14 @@ public final class SessionCheck {
         // Someone refused at login, a banned player for one: known from before, never got in now.
         Fakes.Connection banned = new Fakes.Connection(java.util.UUID.randomUUID(), "Banned", "4.4.4.4", java.util.Set.of());
         dao.recordLogin(banned.id, banned.name, 1000L).join();
-        for (LoginStatus status : List.of(LoginStatus.CANCELLED_BY_PROXY, LoginStatus.CANCELLED_BY_USER,
-                LoginStatus.CANCELLED_BY_USER_BEFORE_COMPLETE)) {
+        dao.recordLogout(banned.id, 2000L).join();
+        // Every status: Velocity-CTD reports a refused login as PRE_SERVER_JOIN.
+        for (LoginStatus status : LoginStatus.values()) {
             listener.onDisconnect(new DisconnectEvent(banned.player, status));
         }
         Thread.sleep(300);
         Fakes.expect("being refused at login does not count as having been seen",
-                dao.findByUuid(banned.id).join().orElseThrow().lastLogout(), 0L);
+                dao.findByUuid(banned.id).join().orElseThrow().lastLogout(), 2000L);
 
         fakes.online.remove(alex.id);
         listener.onDisconnect(new DisconnectEvent(alex.player, LoginStatus.SUCCESSFUL_LOGIN));

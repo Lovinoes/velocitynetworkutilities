@@ -33,14 +33,4 @@ public final class Sessions {
                 .map(online -> online == player)
                 .orElse(true);
     }
-
-    /**
-     * Whether this connection ever got as far as being a player on the proxy. One refused while
-     * logging in, a banned player for one, never did, and has no session to record the end of.
-     */
-    public static boolean hadLoggedIn(DisconnectEvent event) {
-        DisconnectEvent.LoginStatus status = event.getLoginStatus();
-        return status == DisconnectEvent.LoginStatus.SUCCESSFUL_LOGIN
-                || status == DisconnectEvent.LoginStatus.PRE_SERVER_JOIN;
-    }
 }

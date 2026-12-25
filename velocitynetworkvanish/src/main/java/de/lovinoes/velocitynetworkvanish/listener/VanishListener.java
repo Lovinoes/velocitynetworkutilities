@@ -6,8 +6,10 @@ import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.player.TabCompleteEvent;
+import com.velocitypowered.api.event.proxy.ProxyPingEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.server.ServerPing;
 import de.lovinoes.velocitynetworkvanish.VanishManager;
 import de.lovinoes.networkutilitiescommon.chat.ChatColorParser;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -15,6 +17,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -28,6 +31,9 @@ import java.util.stream.Collectors;
  * that crash, since the client never signs an argument tree the proxy has overridden.
  */
 public final class VanishListener {
+
+    /** Colour codes, taken out before a line is searched, since "§aSteve" has to read "Steve". */
+    private static final Pattern COLOUR_CODE = Pattern.compile("[§&](?:#[0-9a-fA-F]{6}|[0-9a-fk-orxA-FK-ORX])");
 
     private final ProxyServer proxyServer;
     private final VanishManager vanishManager;
@@ -61,6 +67,39 @@ public final class VanishListener {
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
         vanishManager.handleDisconnect(event.getPlayer());
+    }
+
+    /**
+     * The server list must not give anyone away either: the player count includes vanished
+     * players, and the names shown when hovering over it do too, which Velocity-CTD shows by
+     * default. Late, so that a line another plugin added is covered as well.
+     *
+     * A count written out as text in velocity.toml, such as CTD's {player-count}, is out of reach.
+     */
+    @Subscribe(priority = -100)
+    public void onPing(ProxyPingEvent event) {
+        ServerPing ping = event.getPing();
+        Set<String> names = vanishManager.vanishedNames();
+        if (names.isEmpty() || ping.getPlayers().isEmpty()) {
+            return;
+        }
+        ServerPing.Players players = ping.getPlayers().get();
+        int vanishedOnline = (int) proxyServer.getAllPlayers().stream()
+                .filter(player -> vanishManager.isVanished(player.getUniqueId()))
+                .count();
+        event.setPing(ping.asBuilder()
+                .onlinePlayers(Math.max(0, players.getOnline() - vanishedOnline))
+                .clearSamplePlayers()
+                .samplePlayers(players.getSample().stream()
+                        .filter(line -> names.stream().noneMatch(name -> mentions(line.getName(), name)))
+                        .toList())
+                .build());
+    }
+
+    /** Whether a line contains this name as a whole word, so "Al" does not hide a line about "Alice". */
+    private static boolean mentions(String line, String name) {
+        return Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE)
+                .matcher(COLOUR_CODE.matcher(line).replaceAll("")).find();
     }
 
     /**

@@ -96,9 +96,14 @@ public final class PlayerCacheDao {
         });
     }
 
+    /**
+     * Only ends a session that began, which is one with a login newer than the last logout. Someone
+     * refused at login, a banned player for one, also disconnects, but was never here. The proxy's
+     * own login status cannot tell: Velocity-CTD reports the same one for both.
+     */
     public CompletableFuture<Void> recordLogout(UUID uuid, long timestamp) {
         return databaseManager.executeVoid(connection -> {
-            String sql = "UPDATE " + table + " SET last_logout = ? WHERE uuid = ?";
+            String sql = "UPDATE " + table + " SET last_logout = ? WHERE uuid = ? AND last_login > last_logout";
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setLong(1, timestamp);
                 statement.setString(2, uuid.toString());

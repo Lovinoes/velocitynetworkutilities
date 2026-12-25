@@ -22,14 +22,12 @@ public final class PlayerConnectionListener {
     }
 
     /**
-     * Only for a session that really ended. A connection refused at login, such as a banned
-     * player trying again, or a second login of someone still online, is not that player
-     * leaving, and recording it would show them as last seen at a moment they were not here or
-     * had not left.
+     * Not for a second login of someone still online, which the proxy turned away: they have
+     * not left. PlayerCacheDao leaves out connections that never got past the login.
      */
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
-        if (Sessions.hadLoggedIn(event) && Sessions.ended(proxyServer, event)) {
+        if (Sessions.ended(proxyServer, event)) {
             PlayerCacheAPI.get().recordLogout(event.getPlayer().getUniqueId());
         }
     }
